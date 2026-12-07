@@ -1,163 +1,473 @@
+
+import 'package:fproject/Bookings.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
-import 'package:fproject/Bookings.dart';
-import 'package:fproject/bipolar.dart';
-import 'package:mailer/mailer.dart';
-import 'package:mailer/smtp_server.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-
-
-
-//Booking Appointments  
 class Bookings extends StatefulWidget {
   const Bookings({super.key});
 
-
-@override
-State<Bookings> createState() => BookingState();
+  @override
+  State<Bookings> createState() => BookingState();
 }
 
+class BookingState extends State<Bookings> {
+  final formKey = GlobalKey<FormState>();
+  final dateController = TextEditingController();
 
+  bool isLoading = false;
 
-class BookingState extends State<Bookings>{
+  DateTime? selectedDate;
+  String? selectedCounsellor;
+  String? selectedTime;
 
-  bool isloading = false;
-  final form_key = GlobalKey<FormState>();
-  DateTime in_date = DateTime.now();
-  final d_controller = TextEditingController();
-  String? _coun_value;
-  String? _time_value;
-   
+  final Color purple = const Color(0xFF6558A5);
 
-  Future<DateTime?> getdate() =>
-  showDatePicker(
-    context: context,
-    initialDate: in_date, 
-    firstDate: DateTime(2023,1,2), 
-    lastDate: DateTime(2024,12,31),
+  final List<String> counsellors = [
+    "Counsellor 1",
+    "Counsellor 2",
+    "Counsellor 3",
+    "Counsellor 4",
+    "Counsellor 5",
+  ];
+
+  final List<String> timeSlots = [
+    "10:00 AM - 11:00 AM",
+    "11:00 AM - 12:00 PM",
+    "02:00 PM - 03:00 PM",
+    "03:00 PM - 04:00 PM",
+  ];
+
+  @override
+  void dispose() {
+    dateController.dispose();
+    super.dispose();
+  }
+
+  Future<void> selectDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    final date = await showDatePicker(
+      context: context,
+      initialDate: selectedDate ?? today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: purple,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: const Color(0xFF292640),
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
+
+    if (date == null) return;
+
+    setState(() {
+      selectedDate = date;
+      dateController.text =
+          "${date.day.toString().padLeft(2, '0')}/"
+          "${date.month.toString().padLeft(2, '0')}/"
+          "${date.year}";
+    });
+  }
+
+  Future<void> bookAppointment() async {
+    if (!formKey.currentState!.validate()) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please login before booking an appointment."),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await FirebaseFirestore.instance.collection("Appointments").add({
+        "Counsellor Name": selectedCounsellor,
+        "Date": Timestamp.fromDate(selectedDate!),
+        "Time": selectedTime,
+        "uid": user.uid,
+        "userEmail": user.email,
+        "status": "Pending",
+        "bookedAt": FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text("Appointment booked successfully!"),
+          backgroundColor: purple,
+          action: SnackBarAction(
+            label: "View",
+            textColor: Colors.white,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const Appointments(),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      setState(() {
+        selectedCounsellor = null;
+        selectedTime = null;
+        selectedDate = null;
+        dateController.clear();
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Unable to book appointment: $e"),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Text("Book Your Appointments Here",style: TextStyle(fontWeight: FontWeight.bold)),
+      backgroundColor: const Color(0xFFF7F6FC),
 
-            DropdownButtonFormField(
-              value: _coun_value,
-              hint: Text("Choose Counsellor"),
-              items: [
-                DropdownMenuItem(child: Text("Counsellor1"),value: "Counsellor1",),
-                DropdownMenuItem(child: Text("Counsellor2"),value: "Counsellor2",),
-                DropdownMenuItem(child: Text("Counsellor3"),value: "Counsellor3",),
-                DropdownMenuItem(child: Text("Counsellor4"),value: "Counsellor4",),
-                DropdownMenuItem(child: Text("Counsellor5"),value: "Counsellor5",),
-              ], 
-              onChanged: (dynamic value){
-                setState(() {
-                  _coun_value = value.toString();
-                });
-              }  
-              ),
-            TextFormField(
-              controller:d_controller,
-              decoration:InputDecoration(
-                hintText:"Pick Date",
-                labelText: "Pick Date",
-                suffixIcon: IconButton(
-                  onPressed: ()async{
-                    final date = await getdate();
-                    if(date == null) return;
-                    else{
-                      setState(() {
-                        d_controller.text = date.toString().replaceFirst("00:00:00.000", "");
-                      });
-                    }
-                  },
-                  icon:Icon(Icons.calendar_today)
+      appBar: AppBar(
+        title: const Text(
+          "Book Appointment",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: purple,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+
+                // Header
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(23),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFF6558A5),
+                        Color(0xFF9285C9),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(23),
                   ),
-              )
-            ),
-            DropdownButtonFormField(
-              value: _time_value,
-              hint: Text("Pick Time"),
-              decoration: InputDecoration(
-                hintText: "Pick Time",
-                label: Text("Pick Time")
-              ),
-              items: [
-                DropdownMenuItem(child: Text("10am - 11am"),value: "10am - 11am",),
-                DropdownMenuItem(child: Text("11am - 12pm"),value: "11am - 12pm",),
-                DropdownMenuItem(child: Text("2pm - 3pm"),value: "2pm - 3pm",),
-                DropdownMenuItem(child: Text("3pm - 4pm"),value: "3pm - 4pm",),
-              ], 
-              onChanged: (dynamic value){
-                setState(() {
-                  _time_value = value.toString();
-                });
-              }  
-              ),
-            Container(
-              decoration: BoxDecoration(color: Colors.black,borderRadius: BorderRadius.circular(10)),
-            child:TextButton(
-              style: TextButton.styleFrom(
-                fixedSize: Size(350,50),
-                shadowColor: Colors.black,
-                side: BorderSide(width: 5,color: Colors.white),
-                primary: Theme.of(context).primaryColorLight,
-                elevation: 10,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.health_and_safety_rounded,
+                        color: Colors.white,
+                        size: 42,
+                      ),
+                      SizedBox(height: 15),
+                      Text(
+                        "Your wellbeing comes first",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        "Take the next step towards better "
+                        "mental wellness. Schedule a session "
+                        "with a counsellor.",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              onPressed: ()async{
-                await dotenv.load(fileName: "mail.env",isOptional: true);
-                if(d_controller.text != "" && _coun_value != "" && _time_value != null){
-                  
-                  final message = Message()
-                  ..from = Address("faizanlatief09@gmail.com", 'Sender')
-                  ..recipients.add("anonymousdummy238@gmail.com")
-                  ..subject = 'New appointment😀'
-                  ..html = "</p> \n <p>Counsellor: ${_coun_value}</p> \n <p>Date: ${d_controller.text}  </p> \n <p>Time: ${_time_value} </p>";
-                  try {
-                    var smtp_server = gmail("faizanlatief09@gmail.com", "npoxjziqmwotkgls");
-                    setState(() {
-                      isloading = true;
-                    });
-                    await send(message, smtp_server)
-                    .then((value) => setState(() => isloading = false));
-                    } on MailerException catch (e) {
-                      print('Message not sent.'+ e.toString());
-                      for (var p in e.problems) {
-                        print('Problem: ${p.code}: ${p.msg}');
-                        }
+
+                const SizedBox(height: 28),
+
+                const Text(
+                  "Appointment Details",
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF292640),
+                  ),
+                ),
+
+                const SizedBox(height: 7),
+
+                const Text(
+                  "Please provide the details for your session.",
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.black54,
+                  ),
+                ),
+
+                const SizedBox(height: 23),
+
+                // Counsellor selection
+                const Text(
+                  "Choose Counsellor",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+
+                const SizedBox(height: 9),
+
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCounsellor,
+                  isExpanded: true,
+                  decoration: inputDecoration(
+                    "Select a counsellor",
+                    Icons.person_outline,
+                  ),
+                  items: counsellors.map((name) {
+                    return DropdownMenuItem(
+                      value: name,
+                      child: Text(name),
+                    );
+                  }).toList(),
+                  validator: (value) {
+                    if (value == null) {
+                      return "Please select a counsellor";
                     }
-                FirebaseFirestore.instance.collection("Appointments")
-                .add({
-                  "Counsellor Name":_coun_value,
-                  "Date": d_controller.text,
-                  "Time": _time_value,
-                  "uid":FirebaseAuth.instance.currentUser!.email
-                })
-                .then((value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Appointment set successfully"),
-                  action: SnackBarAction(
-                    label: "View List", 
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (context) => const Appointments()))
-                    ))))
-                .catchError((e){
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("$e")));
-                });
-                }
-                else{
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Please fill the details correctly")));
-                }
-              }, 
-              child: isloading ? Center(child: CircularProgressIndicator()) : Text("Submit", style: TextStyle(color: Colors.white))
-              )
-            )
-            ])
-        );
+                    return null;
+                  },
+                  onChanged: (value) {
+                    setState(() {
+                      selectedCounsellor = value;
+                    });
+                  },
+                ),
+
+                const SizedBox(height: 22),
+
+                // Date selection
+                const Text(
+                  "Select Appointment Date",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+
+                const SizedBox(height: 9),
+
+                TextFormField(
+                  controller: dateController,
+                  readOnly: true,
+                  onTap: selectDate,
+                  validator: (value) {
+                    if (selectedDate == null) {
+                      return "Please select an appointment date";
+                    }
+                    return null;
+                  },
+                  decoration: inputDecoration(
+                    "Choose a date",
+                    Icons.calendar_month_rounded,
+                  ).copyWith(
+                    suffixIcon: IconButton(
+                      onPressed: selectDate,
+                      icon: Icon(
+                        Icons.calendar_today_rounded,
+                        color: purple,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                // Time selection
+                const Text(
+                  "Choose Time Slot",
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+
+                const SizedBox(height: 9),
+
+                DropdownButtonFormField<String>(
+                  initialValue: selectedTime,
+                  isExpanded: true,
+                  decoration: inputDecoration(
+                    "Select a time slot",
+                    Icons.access_time_rounded,
+                  ),
+                  items: timeSlots.map((time) {
+                    return DropdownMenuItem(
+                      value: time,
+                      child: Text(time),
+                    );
+                  }).toList(),
+                  validator: (value) {
+                    if (value == null) {
+                      return "Please select a time slot";
+                    }
+                    return null;
+                  },
+                  onChanged: (value) {
+                    setState(() {
+                      selectedTime = value;
+                    });
+                  },
+                ),
+
+                const SizedBox(height: 30),
+
+                // Submit button
+                SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: ElevatedButton(
+                    onPressed: isLoading ? null : bookAppointment,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: purple,
+                      foregroundColor: Colors.white,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                    child: isLoading
+                        ? const SizedBox(
+                            height: 23,
+                            width: 23,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.check_circle_outline),
+                              SizedBox(width: 10),
+                              Text(
+                                "Confirm Appointment",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Information
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECE9F7),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Color(0xFF6558A5),
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          "Your appointment request will be saved "
+                          "with a Pending status. Please wait for "
+                          "confirmation from the counsellor.",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF514879),
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration inputDecoration(String hint, IconData icon) {
+    return InputDecoration(
+      hintText: hint,
+      prefixIcon: Icon(icon, color: purple),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 15,
+        vertical: 17,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(
+          color: Color(0xFFE8E5F0),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(
+          color: purple,
+          width: 1.5,
+        ),
+      ),
+    );
   }
 }

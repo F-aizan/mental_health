@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 
 var depression = [
@@ -16,7 +16,6 @@ class Anxiety  extends StatelessWidget{
   const Anxiety({super.key});
 
 void tap_position(TapDownDetails details){
-  var tap = details.globalPosition;
 
 }
 

@@ -1,12 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fproject/home.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:fproject/firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:fproject/problems.dart';
-import 'bipolar.dart';
 import 'first_screen.dart';
-import 'new.dart';
 
 
 
@@ -45,7 +42,7 @@ class MyApp extends StatelessWidget{
                   return Home();
                 }
                 else{
-                  return First();
+                  return FirstScreen();
                 }
               }
               )

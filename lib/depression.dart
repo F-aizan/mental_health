@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'home.dart';
-import 'problems.dart';
 
 
 var depression =[

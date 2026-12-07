@@ -1,55 +1,273 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'package:material_ui/material_ui.dart';
 import 'json_parser/firebase_parse.dart';
 
+// Appointments Screen
+class Appointments extends StatelessWidget {
+  const Appointments({super.key});
 
-//Appointments Class
-class Appointments extends StatelessWidget{
-  const Appointments({Key?key}) : super(key: key);
+  static const Color primary = Color(0xFF6558A5);
+  static const Color secondary = Color(0xFF9285C9);
+  static const Color background = Color(0xFFF7F6FC);
 
   @override
   Widget build(BuildContext context) {
-    // TODO: implement build
     return Scaffold(
-      body: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Text("My Appointments",style: TextStyle(fontWeight: FontWeight.bold,fontSize: 22)),
-          Divider(),
-          StreamBuilder<List<parse_json>>(
-            stream: get_data(),
-            builder: (context, snapshot) {
-              if(snapshot.connectionState == ConnectionState.waiting){
-                return Center(child:CircularProgressIndicator());
-              }
-              else if(snapshot.hasData){
-                final users = snapshot.data!;
-                return ListView(
-                    children: users.map(builddata).toList()
-              );
-            }
-            else{
-              return Text("${snapshot.error}");
-            }
+      backgroundColor: background,
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+        title: const Text(
+          'My Appointments',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+          ),
+        ),
+        centerTitle: true,
+      ),
+
+      body: StreamBuilder<List<parse_json>>(
+        stream: get_data(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(
+                color: primary,
+              ),
+            );
           }
-        )
-        ],
-      )
+
+          if (snapshot.hasError) {
+            return _buildMessage(
+              icon: Icons.error_outline_rounded,
+              title: 'Unable to load appointments',
+              subtitle: 'Please try again later.',
+            );
+          }
+
+          if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return _buildMessage(
+              icon: Icons.calendar_month_rounded,
+              title: 'No appointments yet',
+              subtitle:
+                  'Your booked counselling appointments will appear here.',
+            );
+          }
+
+          final appointments = snapshot.data!;
+
+          return ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              const Text(
+                'Your Schedule',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF302B43),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${appointments.length} appointment${appointments.length == 1 ? '' : 's'} found',
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              ...appointments.map(builddata),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  static Widget _buildMessage({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE9E5F6),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: Icon(
+                icon,
+                color: primary,
+                size: 45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF302B43),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.grey,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-Widget builddata(parse_json user) =>
-    Material(
-      shadowColor: Colors.black, 
-      elevation: 10,
-      borderRadius: BorderRadius.circular(10),
-      child:ListTile(
-        leading: CircleAvatar(),
-        title: Text("Counsellor Name: ${user.name}"),
-        subtitle: Text("Date: ${user.date}" +"\n"+ "Time: ${user.time}"),
-        isThreeLine: true,
-      )
-    );
+// Appointment Card
+Widget builddata(parse_json user) {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF6558A5).withValues(alpha: 0.08),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
+        ),
+      ],
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE9E5F6),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.person_rounded,
+                  color: Color(0xFF6558A5),
+                  size: 25,
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Counsellor',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      user.name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF302B43),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.verified_user_outlined,
+                color: Color(0xFF9285C9),
+              ),
+            ],
+          ),
+
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 15),
+            child: Divider(color: Color(0xFFEDEAF4)),
+          ),
+
+          Row(
+            children: [
+              Expanded(
+                child: _appointmentDetail(
+                  icon: Icons.calendar_month_rounded,
+                  label: 'Date',
+                  value: user.date.toString(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _appointmentDetail(
+                  icon: Icons.access_time_rounded,
+                  label: 'Time',
+                  value: user.time.toString(),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _appointmentDetail({
+  required IconData icon,
+  required String label,
+  required String value,
+}) {
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(
+        icon,
+        color: const Color(0xFF9285C9),
+        size: 19,
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.grey,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Color(0xFF302B43),
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}

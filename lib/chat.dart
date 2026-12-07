@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 
@@ -19,16 +19,14 @@ class Chat extends StatelessWidget{
 
     final ref = FirebaseFirestore.instance.collection("Messages");
     if(FirebaseAuth.instance.currentUser != null){
-      if(t_key.value != null){
-        ref
-        .add({
-          "message":t_key.value.text,
-          "Time": DateTime.now(),
-          "User":FirebaseAuth.instance.currentUser!.email
-        })
-        .catchError((e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("$e"))));
-      
-      }
+      ref
+      .add({
+        "message":t_key.value.text,
+        "Time": DateTime.now(),
+        "User":FirebaseAuth.instance.currentUser!.email
+      })
+      .catchError((e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("$e"))));
+    
     }
    }
    
