@@ -17,6 +17,7 @@ var bip =[
 ];
 
 var bip_count = 0;
+
 class Bipolar  extends StatefulWidget{
   const Bipolar({super.key});
 
@@ -25,8 +26,6 @@ State<Bipolar> createState() => DepState();
 }
 
 class DepState extends State<Bipolar>{
-
-
 var p_controller  = PageController();
 var count = 1;
 Object? ischecked;
@@ -37,11 +36,6 @@ void tap_position(TapDownDetails details){
   var tap = details.globalPosition;
 
 }
-
-getvalue(){
-  
-}
-
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +50,7 @@ getvalue(){
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
                   children:[
                     IconButton(
                       onPressed: (){
@@ -85,7 +80,7 @@ getvalue(){
                         title: Text("Yes"),
                         value: 1, 
                         groupValue: ischecked, 
-                        onChanged: (Object? value){
+                        onChanged: (value){
                           setState(() {
                               ischecked = value;
                           });
@@ -108,7 +103,7 @@ getvalue(){
                       ),
                   TextButton(
                     style: TextButton.styleFrom(
-                      backgroundColor: Colors.purpleAccent,
+                      backgroundColor: Colors.purple,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),side: BorderSide(width: 5,color: Colors.white)),
                         fixedSize: Size(350,50)
@@ -118,11 +113,13 @@ getvalue(){
                         if(ischecked == 1 || ischecked == 0){
                         if(count <= bip.length - 1){
                           p_controller.nextPage(duration: Duration(milliseconds: 2), curve: Curves.easeIn);
-                          count = count + 1;
+                          setState(() {
+                            count += 1;
+                          });
                         }
                         }
                         if(ischecked == 1 && bip_count <= bip.length){
-                          bip_count = bip_count + 1;
+                          setState(() => bip_count += 1);
                         }
                         else{
                           bip_count = 0;
@@ -133,12 +130,12 @@ getvalue(){
                         
                       });
                     }, 
-                    child: Text(count < bip.length  ? "Next Question":"Submit")
+                    child: Text(count < bip.length  ? "Next Question":"Submit", style: TextStyle(color: Theme.of(context).primaryColorLight),)
                     ),
 
                   TextButton(
                     style: TextButton.styleFrom(
-                      backgroundColor: Colors.cyanAccent,
+                      backgroundColor: Colors.black,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),side: BorderSide(width: 5,color: Colors.white)),
                         fixedSize: Size(350,50)
@@ -147,12 +144,12 @@ getvalue(){
                       setState(() {
                         p_controller.previousPage(duration: Duration(milliseconds: 2), curve: Curves.easeIn);
                         if(count > index+1){
-                          count = count - 1;
+                          setState(() => count -= 1);
                         }
                         
                       });
                     }, 
-                    child: Text("Previous Question")
+                    child: Text("Previous Question", style: TextStyle(color: Theme.of(context).primaryColorLight),)
                     )
                 ],
               );

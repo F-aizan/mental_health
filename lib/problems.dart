@@ -18,7 +18,7 @@ class TestState extends State<Tests>{
   var n_index;
 
   final tests = {
-    "Disorders":["Anxiety","Clinical Depression","PSTD","Bipolar Disorder"],
+    "Disorders":["Anxiety "+"\n"+"Coming Soon","Clinical Depression","PSTD","Bipolar Disorder"],
     "Selected":[false,false,false,false],
     "Images":[
     "assets/images/th-3859197198.jpg",

@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import  'package:firebase_auth/firebase_auth.dart';
@@ -16,6 +18,8 @@ class Signup extends StatefulWidget{
 
 class Signupstate extends State<Signup>{
 
+  bool isUsersignup = false;
+  bool isCounsellorsignup = false;
   bool obscureText = true;
   final myname = TextEditingController();
   final myPassword = TextEditingController();
@@ -39,48 +43,62 @@ class Signupstate extends State<Signup>{
 //Adding  user 
   Future<void> addUser() async{
     if(formkey.currentState!.validate()){
+      setState(() {
+        isUsersignup = true;
+      });
      var ref = FirebaseFirestore.instance.collection('Users');
      FirebaseAuth.instance.createUserWithEmailAndPassword(email: myEmail.text,password: myPassword.text)
-      .then((value) => 
+       .then((value) => 
        ref.add({
         "Name":myname.text,
         "Email":myEmail.text,
         "Pasword":myPassword.text
-        }))
-      .then((value) =>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Signed up successfully"),elevation: 4)))
+        })
+      .then((value) => setState(() => isUsersignup = false))
+      .then((value) =>{
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Signed up successfully"),elevation: 4))
+    })
       .catchError((e) { 
+        setState(() => isUsersignup = false);
         final FirebaseAuthException err = e;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${err.message}")));
-      });
+      }));
     } 
   }
 
-  Future<void> addCoun() async{
+  Future<void> addCounsellor() async{
     if(formkey.currentState!.validate()){
      var cou = FirebaseFirestore.instance.collection('Counsellors');
-     FirebaseAuth.instance.createUserWithEmailAndPassword(email: myEmail.text,password: myPassword.text)
-      .then((value) => 
+     setState(() {
+       isCounsellorsignup = true;
+     });
+       FirebaseAuth.instance.createUserWithEmailAndPassword(email: myEmail.text,password: myPassword.text)
+       .then((value) => 
        cou.add({
         "Name":myname.text,
         "Email":myEmail.text,
         "Pasword":myPassword.text
-        }))
-      .then((value) =>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Signed up successfully"),elevation: 4)))
+        })
+      .then((value) => setState(() => isCounsellorsignup = false))
+      .then((value) => {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Signed up successfully"),elevation: 4))
+    })
+      .then((value) => FirebaseAuth.instance.currentUser!.updateDisplayName(myname.text))
       .catchError((e) { 
+        setState(() => isCounsellorsignup = false);
         final FirebaseAuthException err = e;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${err.message}")));
-      });
+      }));
     }
-    
   }
 
     return Scaffold(
-      resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: true,
         body:Form(
         key: formkey,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
-          mainAxisAlignment:MainAxisAlignment.spaceEvenly,
+          mainAxisAlignment:MainAxisAlignment.spaceAround,
           children:<Widget> [
           //Top Toxt
             Padding(
@@ -178,7 +196,9 @@ class Signupstate extends State<Signup>{
               ),
             ),
             //Signup Counsellor
-            TextButton(
+            Container(
+              decoration: BoxDecoration(color: Colors.purple,borderRadius: BorderRadius.circular(10)),
+            child:TextButton(
               onPressed: (){
                 FutureBuilder(
                   future: addUser(),
@@ -198,17 +218,17 @@ class Signupstate extends State<Signup>{
                 style: TextButton.styleFrom(
                   elevation: 10,
                   shadowColor: Color(0xFF000000),
-                  backgroundColor:Color.fromARGB(255, 199, 22, 169).withOpacity(0.8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  side: BorderSide(width: 5,color: Colors.white),
                   fixedSize: Size(350, 50)),
-                child: Text("Signup as User"),
+                child: isUsersignup ? Center(child: CircularProgressIndicator(color: Colors.white)) : Text("Signup as User", style: TextStyle(color: Colors.white)),
+              ),
             ),
-
-              //Signup Button
-            TextButton(
+            Container(//Signup Button
+            decoration: BoxDecoration(color: Colors.black,borderRadius: BorderRadius.circular(10)),
+            child:TextButton(
               onPressed: (){
                 FutureBuilder(
-                  future: addCoun(),
+                  future: addCounsellor(),
                   builder: (context,snapshot) {
                   if(snapshot.connectionState == ConnectionState.waiting){
                     return CircularProgressIndicator();
@@ -224,13 +244,13 @@ class Signupstate extends State<Signup>{
               },
                 style: TextButton.styleFrom(
                   elevation: 10,
-                  shadowColor: Color(0xFF000000),
-                  backgroundColor:Color.fromARGB(255, 199, 22, 169).withOpacity(0.8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  fixedSize: Size(350, 50)),
-                child: Text("Signup as Counsellor"),
+                  fixedSize: Size(350, 50),
+                  side: BorderSide(width: 5,color: Colors.white)
+                  ),
+                  
+                child: isCounsellorsignup ? Center(child: CircularProgressIndicator(color: Colors.white)) : Text("Signup as Counsellor", style: TextStyle(color: Colors.white),),
             ),
-
+          )
           ])
       )
       );  

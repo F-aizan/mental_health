@@ -70,7 +70,7 @@ var b_color;
                         title: Text("Yes"),
                         value: 1, 
                         groupValue: ischecked, 
-                        onChanged: (Object? value){
+                        onChanged: (value){
                           setState(() {
                               ischecked = value;
                           });
@@ -92,7 +92,7 @@ var b_color;
                       ),
                   TextButton(
                     style: TextButton.styleFrom(
-                      backgroundColor: Colors.purpleAccent,
+                      backgroundColor: Colors.purple,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),side: BorderSide(width: 5,color: Colors.white)),
                         fixedSize: Size(350,50)
@@ -102,11 +102,11 @@ var b_color;
                         if(ischecked == 1 || ischecked == 0){
                         if(count <= depression.length + 1){
                           p_controller.nextPage(duration: Duration(milliseconds: 2), curve: Curves.easeIn);
-                          count = count + 1;
+                          setState(() => count += 1);
                         }
                         }
                         if(ischecked == 1 && dep_count <= depression.length){
-                          dep_count = dep_count + 1;
+                          setState(() => dep_count += 1);
                         }
                         else{
                           dep_count = 0;
@@ -117,12 +117,12 @@ var b_color;
                         
                       });
                     }, 
-                    child: Text(count < depression.length  ? "Next Question":"Submit")
+                    child: Text(count < depression.length  ? "Next Question":"Submit", style: TextStyle(color: Theme.of(context).primaryColorLight))
                     ),
 
                   TextButton(
                     style: TextButton.styleFrom(
-                      backgroundColor: Colors.cyanAccent,
+                      backgroundColor: Colors.black,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),side: BorderSide(width: 5,color: Colors.white)),
                         fixedSize: Size(350,50)
@@ -131,12 +131,12 @@ var b_color;
                       setState(() {
                         p_controller.previousPage(duration: Duration(milliseconds: 2), curve: Curves.easeIn);
                         if(count > index+1){
-                          count = count - 1;
-                        }
+                          setState(() => count -= 1);
+                        } 
                         
                       });
                     }, 
-                    child: Text("Previous Question")
+                    child: Text("Previous Question", style: TextStyle(color: Theme.of(context).primaryColorLight))
                     )
                 ],
               );

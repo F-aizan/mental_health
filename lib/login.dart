@@ -1,8 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'signup.dart';
 import 'home.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 
 
@@ -16,9 +18,8 @@ State<Login> createState() => _LoginState();
 
 class _LoginState extends State<Login>{
    bool _obscuretext = true;
-
-
-
+   //login state
+   bool isLoggingin = false;
    String? password;
    //state for controller
    final myEmail = TextEditingController();
@@ -51,13 +52,20 @@ class _LoginState extends State<Login>{
 //User Login  
     Future<void> User_Login() async{
       if(logkey.currentState!.validate()){
+        setState(() {
+          isLoggingin = true;
+        });
         FirebaseAuth.instance
         .signInWithEmailAndPassword(email: myEmail.text, password: myPassword.text)
-        .then((value) => Navigator.pushAndRemoveUntil(
+        .then((value) => setState(() => isLoggingin = false))
+        .then((value) => {
+          Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder:(context) => Home()),
-          (route) => false))
+          (route) => false)
+        })
         .catchError((e) {
+          setState(() => isLoggingin = false);
           final FirebaseAuthException err = e; 
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${e.message}"),elevation: 4));  
         });
@@ -146,14 +154,18 @@ class _LoginState extends State<Login>{
               ),
             ),
             //Login button
-              Padding(
-                padding: const EdgeInsets.only(bottom: 20),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(10)
+                  ),
                 child:TextButton(
                   key: Key("btn_key"),
-                  onPressed:() {
+                  onPressed:
+                  (){
                     FutureBuilder(
-                          future: Coun_Login(),
-                          builder: (context,snapshot) {
+                        future: User_Login(),
+                        builder: (context,snapshot) {
                         if(snapshot.connectionState == ConnectionState.waiting){
                           return CircularProgressIndicator();
                           }
@@ -169,22 +181,12 @@ class _LoginState extends State<Login>{
                   style:TextButton.styleFrom(
                     elevation: 10,
                     shadowColor: Colors.black,
-                    backgroundColor:Colors.pink.withOpacity(0.8),
+                    side: BorderSide(width: 5,color: Colors.white),
                     shape:RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     fixedSize:const Size(350, 50)),
-                  child:const Text('Login'),
+                  child:isLoggingin ? Center(child: CircularProgressIndicator(color: Colors.white)) : Text('Login', style: TextStyle(color: Theme.of(context).primaryColorLight))
                 ),
               ),
-             
-          Row(
-            children: [
-              Text("Don't have an account?"),
-              TextButton(
-                onPressed: ()=>Navigator.push(context,MaterialPageRoute(builder: (context) => Signup())), 
-                child: Text("Signup")
-                )
-            ],
-          )
           ])
           )
       );
