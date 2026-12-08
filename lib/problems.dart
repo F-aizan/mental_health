@@ -2,9 +2,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'assessment_models.dart';
 import 'assessment_screen.dart';
-import 'PSTD.dart';
-import 'bipolar.dart';
-import 'depression.dart';
 
 class Tests extends StatelessWidget {
   const Tests({super.key});

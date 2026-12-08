@@ -136,8 +136,35 @@ class Appointments extends StatelessWidget {
   }
 }
 
+
 // Appointment Card
 Widget builddata(parse_json user) {
+  final status = user.status.toString();
+  
+  Color statusColor;
+  IconData statusIcon;
+
+  switch (status.toLowerCase()) {
+    case 'confirmed':
+      statusColor = Colors.green;
+      statusIcon = Icons.check_circle_rounded;
+      break;
+
+    case 'cancelled':
+      statusColor = Colors.redAccent;
+      statusIcon = Icons.cancel_rounded;
+      break;
+
+    case 'completed':
+      statusColor = Colors.blue;
+      statusIcon = Icons.task_alt_rounded;
+      break;
+
+    default:
+      statusColor = Colors.orange;
+      statusIcon = Icons.hourglass_top_rounded;
+  }
+
   return Container(
     margin: const EdgeInsets.only(bottom: 16),
     decoration: BoxDecoration(
@@ -225,49 +252,119 @@ Widget builddata(parse_json user) {
               ),
             ],
           ),
+
+          const SizedBox(height: 16),
+
+          // Appointment Status
+          Row(
+            children: [
+              Icon(
+                statusIcon,
+                color: statusColor,
+                size: 20,
+              ),
+              const SizedBox(width: 9),
+              const Text(
+                'Appointment Status',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      statusIcon,
+                      color: statusColor,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      status,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     ),
   );
 }
 
+
 Widget _appointmentDetail({
   required IconData icon,
   required String label,
   required String value,
 }) {
-  return Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(
-        icon,
-        color: const Color(0xFF9285C9),
-        size: 19,
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: const TextStyle(
-                color: Color(0xFF302B43),
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ],
+  return Container(
+    padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF7F6FC),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE9E5F6),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(
+            icon,
+            color: const Color(0xFF6558A5),
+            size: 17,
+          ),
         ),
-      ),
-    ],
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF302B43),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
+

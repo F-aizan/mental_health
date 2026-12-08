@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'home.dart';
+import 'role_navigation.dart';
 
 const Color signupPurple = Color(0xFF6558A5);
 const Color signupLavender = Color(0xFF9285C9);
@@ -86,10 +86,10 @@ class _SignupState extends State<Signup> {
         'Role': _role,
         'DOB': Timestamp.fromDate(DateTime(_dob!.year, _dob!.month, _dob!.day)),
         'CreatedAt': FieldValue.serverTimestamp(),
+        'ApprovalStatus': _role == 'Counsellor' ? 'Pending' : 'Approved',
       });
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(context,
-          MaterialPageRoute(builder: (_) => const Home()), (route) => false);
+      await navigateByRole(context);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       String message;
@@ -238,7 +238,7 @@ class _SignupState extends State<Signup> {
                           : null),
                   const SizedBox(height: 13),
                   DropdownButtonFormField<String>(
-                    value: _role,
+                    initialValue: _role,
                     decoration: _decoration(
                       'Account type',
                       Icons.badge_outlined,

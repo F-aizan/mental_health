@@ -1,4 +1,3 @@
-
 import 'package:fproject/Bookings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,18 +17,11 @@ class BookingState extends State<Bookings> {
   bool isLoading = false;
 
   DateTime? selectedDate;
-  String? selectedCounsellor;
   String? selectedTime;
+  String? selectedCounsellorUid;
+  String? selectedCounsellorName;
 
   final Color purple = const Color(0xFF6558A5);
-
-  final List<String> counsellors = [
-    "Counsellor 1",
-    "Counsellor 2",
-    "Counsellor 3",
-    "Counsellor 4",
-    "Counsellor 5",
-  ];
 
   final List<String> timeSlots = [
     "10:00 AM - 11:00 AM",
@@ -71,8 +63,7 @@ class BookingState extends State<Bookings> {
 
     setState(() {
       selectedDate = date;
-      dateController.text =
-          "${date.day.toString().padLeft(2, '0')}/"
+      dateController.text = "${date.day.toString().padLeft(2, '0')}/"
           "${date.month.toString().padLeft(2, '0')}/"
           "${date.year}";
     });
@@ -97,12 +88,28 @@ class BookingState extends State<Bookings> {
     });
 
     try {
+      final user = FirebaseAuth.instance.currentUser;
+
+      final userDoc = await FirebaseFirestore.instance
+          .collection('Users')
+          .doc(user!.uid)
+          .get();
+      final clientName = userDoc.data()?['Name'] ?? 'Unknown Client';
+      if (selectedCounsellorUid == null || selectedCounsellorName == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please select a counsellor.'),
+          ),
+        );
+        return;
+      }
       await FirebaseFirestore.instance.collection("Appointments").add({
-        "Counsellor Name": selectedCounsellor,
+        "Counsellor Name": selectedCounsellorName,
+        'counsellorUid': selectedCounsellorUid,
         "Date": Timestamp.fromDate(selectedDate!),
         "Time": selectedTime,
-        "uid": user.uid,
-        "userEmail": user.email,
+        'uid': FirebaseAuth.instance.currentUser!.uid,
+        'clientName': clientName,
         "status": "Pending",
         "bookedAt": FieldValue.serverTimestamp(),
       });
@@ -129,7 +136,6 @@ class BookingState extends State<Bookings> {
       );
 
       setState(() {
-        selectedCounsellor = null;
         selectedTime = null;
         selectedDate = null;
         dateController.clear();
@@ -156,7 +162,6 @@ class BookingState extends State<Bookings> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F6FC),
-
       appBar: AppBar(
         title: const Text(
           "Book Appointment",
@@ -166,7 +171,6 @@ class BookingState extends State<Bookings> {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -175,7 +179,6 @@ class BookingState extends State<Bookings> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-
                 // Header
                 Container(
                   width: double.infinity,
@@ -257,29 +260,88 @@ class BookingState extends State<Bookings> {
 
                 const SizedBox(height: 9),
 
-                DropdownButtonFormField<String>(
-                  initialValue: selectedCounsellor,
-                  isExpanded: true,
-                  decoration: inputDecoration(
-                    "Select a counsellor",
-                    Icons.person_outline,
-                  ),
-                  items: counsellors.map((name) {
-                    return DropdownMenuItem(
-                      value: name,
-                      child: Text(name),
-                    );
-                  }).toList(),
-                  validator: (value) {
-                    if (value == null) {
-                      return "Please select a counsellor";
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('Users')
+                      .where('Role', isEqualTo: 'Counsellor')
+                      .where('ApprovalStatus', isEqualTo: 'Approved')
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.purple,
+                        ),
+                      );
                     }
-                    return null;
-                  },
-                  onChanged: (value) {
-                    setState(() {
-                      selectedCounsellor = value;
+
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'Unable to load counsellors. Please try again.',
+                        style: TextStyle(color: Colors.red),
+                      );
+                    }
+
+                    final counsellors = snapshot.data?.docs ?? [];
+
+                    if (counsellors.isEmpty) {
+                      return const Text(
+                        'No approved counsellors are currently available.',
+                        style: TextStyle(color: Colors.black54),
+                      );
+                    }
+
+                    // Sort counsellors alphabetically by name.
+                    counsellors.sort((a, b) {
+                      final nameA = a.data()['Name']?.toString() ?? '';
+                      final nameB = b.data()['Name']?.toString() ?? '';
+                      return nameA.toLowerCase().compareTo(nameB.toLowerCase());
                     });
+
+                    // Ensure the selected counsellor still exists.
+                    final validSelection = counsellors.any(
+                      (doc) => doc.id == selectedCounsellorUid,
+                    );
+
+                    return DropdownButtonFormField<String>(
+                      initialValue:
+                          validSelection ? selectedCounsellorUid : null,
+                      isExpanded: true,
+                      decoration: inputDecoration(
+                        'Select a counsellor',
+                        Icons.person_outline,
+                      ),
+                      hint: const Text('Choose a counsellor'),
+                      items: counsellors.map((doc) {
+                        final data = doc.data();
+                        final name = data['Name']?.toString() ?? 'Counsellor';
+
+                        return DropdownMenuItem<String>(
+                          value: doc.id,
+                          child: Text(name),
+                        );
+                      }).toList(),
+                      validator: (value) {
+                        if (value == null) {
+                          return 'Please select a counsellor';
+                        }
+                        return null;
+                      },
+                      onChanged: (value) {
+                        if (value == null) return;
+
+                        final selectedDoc = counsellors.firstWhere(
+                          (doc) => doc.id == value,
+                        );
+
+                        setState(() {
+                          selectedCounsellorUid = selectedDoc.id;
+                          selectedCounsellorName =
+                              selectedDoc.data()['Name']?.toString() ??
+                                  'Counsellor';
+                        });
+                      },
+                    );
                   },
                 ),
 

@@ -60,7 +60,7 @@ class Home extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.calendar_month),
-            tooltip: "Appointments",
+            tooltip: "My Appointments",
           ),
         ],
       ),
@@ -203,7 +203,7 @@ class Home extends StatelessWidget {
                       _drawerItem(
                         context,
                         icon: Icons.assignment_rounded,
-                        title: 'Mental Health Tests',
+                        title: 'Take a Test',
                         onTap: () {
                           Navigator.pop(context);
 
@@ -223,7 +223,7 @@ class Home extends StatelessWidget {
                       _drawerItem(
                         context,
                         icon: Icons.event_available_rounded,
-                        title: 'Appointments',
+                        title: 'Bookings',
                         onTap: () {
                           Navigator.pop(context);
 
