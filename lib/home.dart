@@ -1,11 +1,12 @@
+import 'package:mindcare_mentalwellness/appointments.dart';
+import 'package:mindcare_mentalwellness/bookings.dart';
+import 'package:mindcare_mentalwellness/notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:fproject/Bookings.dart';
-import 'package:fproject/first_screen.dart';
-import 'package:fproject/login.dart';
+import 'package:mindcare_mentalwellness/first_screen.dart';
+import 'package:mindcare_mentalwellness/login.dart';
 import 'assessment_dashboard_section.dart';
 import 'problems.dart';
-import 'appointments.dart';
 import 'json_parser/get_user.dart';
 
 class Home extends StatelessWidget {
@@ -17,11 +18,9 @@ class Home extends StatelessWidget {
 
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Logged out successfully"),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Logged out successfully")));
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => const FirstScreen()),
@@ -30,11 +29,9 @@ class Home extends StatelessWidget {
     } catch (e) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Problem logging out"),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Problem logging out")));
     }
   }
 
@@ -51,12 +48,12 @@ class Home extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          NotificationBell(),
+          SizedBox(width: 8),
           IconButton(
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const Appointments(),
-                ),
+                MaterialPageRoute(builder: (context) => const Appointments()),
               );
             },
             icon: const Icon(Icons.calendar_month),
@@ -75,10 +72,7 @@ class Home extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 55, 22, 24),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF6558A5),
-                    Color(0xFF9285C9),
-                  ],
+                  colors: [Color(0xFF6558A5), Color(0xFF9285C9)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -110,10 +104,7 @@ class Home extends StatelessWidget {
                   SizedBox(height: 4),
                   Text(
                     'Your journey to a healthier mind',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
               ),
@@ -138,9 +129,7 @@ class Home extends StatelessWidget {
 
                   if (snapshot.hasError) {
                     return const ListTile(
-                      leading: CircleAvatar(
-                        child: Icon(Icons.person_outline),
-                      ),
+                      leading: CircleAvatar(child: Icon(Icons.person_outline)),
                       title: Text('Profile unavailable'),
                     );
                   }
@@ -175,7 +164,6 @@ class Home extends StatelessWidget {
             ),
 
             // Navigation and authentication
-
             Expanded(
               child: StreamBuilder<User?>(
                 stream: FirebaseAuth.instance.authStateChanges(),
@@ -186,7 +174,7 @@ class Home extends StatelessWidget {
                   final isLoggedIn = user != null;
                   final isLoading =
                       snapshot.connectionState == ConnectionState.waiting &&
-                          FirebaseAuth.instance.currentUser == null;
+                      FirebaseAuth.instance.currentUser == null;
 
                   return ListView(
                     padding: const EdgeInsets.symmetric(
@@ -214,9 +202,7 @@ class Home extends StatelessWidget {
 
                           Navigator.push(
                             context,
-                            MaterialPageRoute(
-                              builder: (_) => const Tests(),
-                            ),
+                            MaterialPageRoute(builder: (_) => const Tests()),
                           );
                         },
                       ),
@@ -234,9 +220,7 @@ class Home extends StatelessWidget {
 
                           Navigator.push(
                             context,
-                            MaterialPageRoute(
-                              builder: (_) => const Bookings(),
-                            ),
+                            MaterialPageRoute(builder: (_) => const Bookings()),
                           );
                         },
                       ),
@@ -277,9 +261,7 @@ class Home extends StatelessWidget {
 
                             Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                builder: (_) => const Login(),
-                              ),
+                              MaterialPageRoute(builder: (_) => const Login()),
                             );
                           },
                         ),
@@ -319,15 +301,9 @@ Widget _drawerItem(
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: ListTile(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       tileColor: Colors.white,
-      leading: Icon(
-        icon,
-        color: iconColor,
-        size: 23,
-      ),
+      leading: Icon(icon, color: iconColor, size: 23),
       title: Text(
         title,
         style: const TextStyle(
@@ -391,10 +367,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
 
           const Text(
             "Take a moment for yourself today.",
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.black54,
-            ),
+            style: TextStyle(fontSize: 15, color: Colors.black54),
           ),
 
           const SizedBox(height: 22),
@@ -405,10 +378,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF6558A5),
-                  Color(0xFF9285C9),
-                ],
+                colors: [Color(0xFF6558A5), Color(0xFF9285C9)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -417,11 +387,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.spa,
-                  size: 38,
-                  color: Colors.white,
-                ),
+                Icon(Icons.spa, size: 38, color: Colors.white),
                 SizedBox(height: 15),
                 Text(
                   "Your Mental Wellness Matters",
@@ -478,10 +444,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
             const SizedBox(height: 12),
             Text(
               "You selected: $selectedMood. Thank you for checking in!",
-              style: TextStyle(
-                color: purple,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: purple, fontWeight: FontWeight.w600),
             ),
           ],
 
@@ -512,9 +475,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
                     if (FirebaseAuth.instance.currentUser != null) {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (context) => const Tests(),
-                        ),
+                        MaterialPageRoute(builder: (context) => const Tests()),
                       );
                     } else {
                       showLoginMessage();
@@ -535,7 +496,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const Bookings(),
+                          builder: (context) => const Appointments(),
                         ),
                       );
                     } else {
@@ -611,11 +572,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.favorite,
-                  color: Color(0xFFE59A4A),
-                  size: 30,
-                ),
+                Icon(Icons.favorite, color: Color(0xFFE59A4A), size: 30),
                 SizedBox(width: 14),
                 Expanded(
                   child: Text(
@@ -648,10 +605,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
         });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: 11,
-          horizontal: 9,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 9),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFEAE5FA) : Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -662,10 +616,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
         ),
         child: Column(
           children: [
-            Text(
-              emoji,
-              style: const TextStyle(fontSize: 25),
-            ),
+            Text(emoji, style: const TextStyle(fontSize: 25)),
             const SizedBox(height: 5),
             Text(
               mood,
@@ -711,11 +662,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
             CircleAvatar(
               radius: 23,
               backgroundColor: color,
-              child: Icon(
-                icon,
-                color: iconColor,
-                size: 25,
-              ),
+              child: Icon(icon, color: iconColor, size: 25),
             ),
             const SizedBox(height: 14),
             Text(
@@ -729,10 +676,7 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
             const SizedBox(height: 5),
             Text(
               subtitle,
-              style: const TextStyle(
-                fontSize: 11,
-                color: Colors.black54,
-              ),
+              style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
           ],
         ),
@@ -741,20 +685,16 @@ class _MentalHealthDashboardState extends State<MentalHealthDashboard> {
   }
 
   void showLoginMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Please login to continue"),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Please login to continue")));
   }
 }
 
 // User profile tile
 Widget userTile(get_name user) {
   return ListTile(
-    leading: const CircleAvatar(
-      child: Icon(Icons.person),
-    ),
+    leading: const CircleAvatar(child: Icon(Icons.person)),
     title: const Text("Welcome"),
     subtitle: Text(user.name),
   );

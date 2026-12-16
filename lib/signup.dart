@@ -39,7 +39,9 @@ class _SignupState extends State<Signup> {
     final today = DateTime.now();
     var age = today.year - dob.year;
     if (today.month < dob.month ||
-        (today.month == dob.month && today.day < dob.day)) age--;
+        (today.month == dob.month && today.day < dob.day)) {
+      age--;
+    }
     return age;
   }
 
@@ -114,10 +116,11 @@ class _SignupState extends State<Signup> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content:
                 Text('Could not complete registration. Please try again.')));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

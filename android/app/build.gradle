@@ -1,6 +1,6 @@
 
 plugins {
-    id "com.android.application"
+    id "com.mindcare.mentalwellness"
     id "dev.flutter.flutter-gradle-plugin"
 }
 
@@ -35,7 +35,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.example.fproject"
+        applicationId "com.mindcare.mentalwellness"
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()

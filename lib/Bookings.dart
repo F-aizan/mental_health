@@ -1,370 +1,802 @@
-
 import 'package:material_ui/material_ui.dart';
-import 'json_parser/firebase_parse.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-// Appointments Screen
-class Appointments extends StatelessWidget {
-  const Appointments({super.key});
+class Bookings extends StatefulWidget {
+  const Bookings({super.key});
 
-  static const Color primary = Color(0xFF6558A5);
-  static const Color secondary = Color(0xFF9285C9);
-  static const Color background = Color(0xFFF7F6FC);
+  @override
+  State<Bookings> createState() => BookingState();
+}
+
+class BookingState extends State<Bookings> {
+  final formKey = GlobalKey<FormState>();
+
+  final dateController = TextEditingController();
+  final clientNameController = TextEditingController();
+  final notesController = TextEditingController();
+
+  bool isLoading = false;
+  bool isLoadingProfile = true;
+
+  DateTime? selectedDate;
+  String? selectedTime;
+  String? selectedCounsellorUid;
+  String? selectedCounsellorName;
+  String? selectedAppointmentType;
+  String? selectedReason;
+  String? selectedSessionMode;
+
+  final Color purple = const Color(0xFF6558A5);
+
+  final List<String> timeSlots = [
+    '10:00 AM - 11:00 AM',
+    '11:00 AM - 12:00 PM',
+    '02:00 PM - 03:00 PM',
+    '03:00 PM - 04:00 PM',
+  ];
+
+  final List<String> appointmentTypes = [
+    'Initial Consultation',
+    'Follow-up Session',
+    'Individual Counselling',
+    'Stress Management',
+    'Relationship Counselling',
+    'General Mental Wellness',
+  ];
+
+  final List<String> consultationReasons = [
+    'Anxiety and stress',
+    'Depression and low mood',
+    'Relationship difficulties',
+    'Academic or work pressure',
+    'Sleep difficulties',
+    'Personal development',
+    'Other',
+  ];
+
+  final List<String> sessionModes = ['Online', 'In-person'];
+
+  @override
+  void initState() {
+    super.initState();
+    loadClientProfile();
+  }
+
+  @override
+  void dispose() {
+    dateController.dispose();
+    clientNameController.dispose();
+    notesController.dispose();
+    super.dispose();
+  }
+
+  // Fetch the logged-in client's name from Firestore.
+  Future<void> loadClientProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      if (mounted) {
+        setState(() => isLoadingProfile = false);
+      }
+      return;
+    }
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('Users')
+          .doc(user.uid)
+          .get();
+
+      final name = doc.data()?['Name']?.toString() ?? '';
+
+      if (!mounted) return;
+
+      setState(() {
+        clientNameController.text = name;
+        isLoadingProfile = false;
+      });
+    } catch (e) {
+      debugPrint('Profile loading error: $e');
+
+      if (!mounted) return;
+
+      setState(() => isLoadingProfile = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to load your profile. Please try again.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> selectDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    final date = await showDatePicker(
+      context: context,
+      initialDate: selectedDate ?? today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: purple,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: const Color(0xFF292640),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (date == null || !mounted) return;
+
+    setState(() {
+      selectedDate = DateUtils.dateOnly(date);
+      dateController.text =
+          '${date.day.toString().padLeft(2, '0')}/'
+          '${date.month.toString().padLeft(2, '0')}/'
+          '${date.year}';
+
+      // Reset the time when the date changes.
+      selectedTime = null;
+    });
+  }
+
+  void showMessage(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? Colors.redAccent : purple,
+      ),
+    );
+  }
+
+  // Check whether the counsellor already has an active booking
+  // for the selected date and time.
+  Future<bool> isSlotAvailable() async {
+    final date = selectedDate;
+    final counsellorUid = selectedCounsellorUid;
+    final time = selectedTime;
+
+    if (date == null || counsellorUid == null || time == null) {
+      return false;
+    }
+
+    final dateOnly = DateUtils.dateOnly(date);
+
+    final snapshot = await FirebaseFirestore.instance
+        .collection('Appointments')
+        .where('counsellorUid', isEqualTo: counsellorUid)
+        .where('Date', isEqualTo: Timestamp.fromDate(dateOnly))
+        .get();
+
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+
+      final existingTime = data['Time']?.toString();
+      final status = data['status']?.toString() ?? 'Pending';
+
+      // Cancelled appointments no longer occupy a slot.
+      if (existingTime == time &&
+          status != 'Cancelled' &&
+          status != 'Completed') {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  Future<void> bookAppointment() async {
+    if (isLoading) return;
+
+    if (!formKey.currentState!.validate()) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      showMessage('Please log in before booking an appointment.', error: true);
+      return;
+    }
+
+    if (clientNameController.text.trim().isEmpty) {
+      showMessage('Your profile name could not be loaded.', error: true);
+      return;
+    }
+
+    if (selectedCounsellorUid == null ||
+        selectedCounsellorName == null ||
+        selectedDate == null ||
+        selectedTime == null) {
+      showMessage('Please complete all required fields.', error: true);
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      // Recheck that the selected counsellor is still approved.
+      final counsellorDoc = await FirebaseFirestore.instance
+          .collection('Users')
+          .doc(selectedCounsellorUid)
+          .get();
+
+      if (!counsellorDoc.exists ||
+          counsellorDoc.data()?['Role'] != 'Counsellor' ||
+          counsellorDoc.data()?['ApprovalStatus'] != 'Approved') {
+        throw Exception(
+          'This counsellor is no longer available. Please select another.',
+        );
+      }
+
+      // Check for an existing appointment.
+      final available = await isSlotAvailable();
+
+      if (!available) {
+        if (!mounted) return;
+
+        showMessage(
+          'This time slot is already booked. Please choose another time.',
+          error: true,
+        );
+        return;
+      }
+
+      final dateOnly = DateUtils.dateOnly(selectedDate!);
+
+      await FirebaseFirestore.instance.collection('Appointments').add({
+        'uid': user.uid,
+        'clientName': clientNameController.text.trim(),
+
+        'counsellorUid': selectedCounsellorUid,
+        'Counsellor Name': selectedCounsellorName,
+
+        'appointmentType': selectedAppointmentType,
+        'consultationReason': selectedReason,
+        'sessionMode': selectedSessionMode,
+
+        'Date': Timestamp.fromDate(dateOnly),
+        'Time': selectedTime,
+
+        'additionalNotes': notesController.text.trim(),
+
+        'status': 'Pending',
+        'bookedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      showMessage('Appointment request submitted successfully!');
+
+      // Prepare Firestore references.
+      final firestore = FirebaseFirestore.instance;
+
+      final appointmentRef = firestore.collection('Appointments').doc();
+
+      final clientNotificationRef = firestore.collection('Notifications').doc();
+
+      final counsellorNotificationRef = firestore
+          .collection('Notifications')
+          .doc();
+
+      final clientName = clientNameController.text.trim();
+
+      // Save appointment and notifications together.
+      final batch = firestore.batch();
+
+      // 1. Create appointment.
+      batch.set(appointmentRef, {
+        'uid': user.uid,
+        'clientName': clientName,
+
+        'counsellorUid': selectedCounsellorUid,
+        'Counsellor Name': selectedCounsellorName,
+
+        'appointmentType': selectedAppointmentType,
+        'consultationReason': selectedReason,
+        'sessionMode': selectedSessionMode,
+
+        'Date': Timestamp.fromDate(dateOnly),
+        'Time': selectedTime,
+
+        'additionalNotes': notesController.text.trim(),
+
+        'status': 'Pending',
+        'bookedAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Notify the client.
+      batch.set(clientNotificationRef, {
+        'userId': user.uid,
+        'receiverRole': 'Client',
+        'title': 'Booking submitted',
+        'message':
+            'Your appointment request with $selectedCounsellorName '
+            'has been submitted successfully.',
+        'type': 'booking_submitted',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'appointmentId': appointmentRef.id,
+      });
+
+      // 3. Notify the counsellor.
+      batch.set(counsellorNotificationRef, {
+        'userId': selectedCounsellorUid,
+        'receiverRole': 'Counsellor',
+        'title': 'New appointment request',
+        'message': '$clientName has requested an appointment with you.',
+        'type': 'new_appointment',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'appointmentId': appointmentRef.id,
+      });
+
+      await batch.commit();
+
+      setState(() {
+        selectedDate = null;
+        selectedTime = null;
+        selectedAppointmentType = null;
+        selectedReason = null;
+        selectedSessionMode = null;
+
+        dateController.clear();
+        notesController.clear();
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      debugPrint('Booking error: $e');
+
+      showMessage(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  Widget sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          color: Color(0xFF292640),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration inputDecoration(String hint, IconData icon) {
+    return InputDecoration(
+      hintText: hint,
+      prefixIcon: Icon(icon, color: purple),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE8E5F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: purple, width: 1.5),
+      ),
+    );
+  }
+
+  Widget dropdownField({
+    required String title,
+    required String hint,
+    required IconData icon,
+    required String? value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        sectionTitle(title),
+        DropdownButtonFormField<String>(
+          initialValue: value,
+          isExpanded: true,
+          decoration: inputDecoration(hint, icon),
+          items: items.map((item) {
+            return DropdownMenuItem<String>(value: item, child: Text(item));
+          }).toList(),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Please select $title';
+            }
+            return null;
+          },
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: const Color(0xFFF7F6FC),
       appBar: AppBar(
-        elevation: 0,
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
         title: const Text(
-          'My Appointments',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
+          'Book Appointment',
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        centerTitle: true,
+        backgroundColor: purple,
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
-
-      body: StreamBuilder<List<parse_json>>(
-        stream: get_data(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: primary,
-              ),
-            );
-          }
-
-          if (snapshot.hasError) {
-            return _buildMessage(
-              icon: Icons.error_outline_rounded,
-              title: 'Unable to load appointments',
-              subtitle: 'Please try again later.',
-            );
-          }
-
-          if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return _buildMessage(
-              icon: Icons.calendar_month_rounded,
-              title: 'No appointments yet',
-              subtitle:
-                  'Your booked counselling appointments will appear here.',
-            );
-          }
-
-          final appointments = snapshot.data!;
-
-          return ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text(
-                'Your Schedule',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF302B43),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${appointments.length} appointment${appointments.length == 1 ? '' : 's'} found',
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              ...appointments.map(builddata),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  static Widget _buildMessage({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE9E5F6),
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: Icon(
-                icon,
-                color: primary,
-                size: 45,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF302B43),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
-// Appointment Card
-Widget builddata(parse_json user) {
-  final status = user.status.toString();
-  
-  Color statusColor;
-  IconData statusIcon;
-
-  switch (status.toLowerCase()) {
-    case 'confirmed':
-      statusColor = Colors.green;
-      statusIcon = Icons.check_circle_rounded;
-      break;
-
-    case 'cancelled':
-      statusColor = Colors.redAccent;
-      statusIcon = Icons.cancel_rounded;
-      break;
-
-    case 'completed':
-      statusColor = Colors.blue;
-      statusIcon = Icons.task_alt_rounded;
-      break;
-
-    default:
-      statusColor = Colors.orange;
-      statusIcon = Icons.hourglass_top_rounded;
-  }
-
-  return Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF6558A5).withValues(alpha: 0.08),
-          blurRadius: 12,
-          offset: const Offset(0, 5),
-        ),
-      ],
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(17),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE9E5F6),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  color: Color(0xFF6558A5),
-                  size: 25,
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Counsellor',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Form(
+            key: formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(23),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF6558A5), Color(0xFF9285C9)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      user.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF302B43),
+                    borderRadius: BorderRadius.circular(23),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.health_and_safety_rounded,
+                        color: Colors.white,
+                        size: 42,
                       ),
-                    ),
-                  ],
+                      SizedBox(height: 15),
+                      Text(
+                        'Your wellbeing comes first',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Take the next step towards better mental '
+                        'wellness. Schedule a session with a counsellor.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(
-                Icons.verified_user_outlined,
-                color: Color(0xFF9285C9),
-              ),
-            ],
-          ),
 
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 15),
-            child: Divider(color: Color(0xFFEDEAF4)),
-          ),
+                const SizedBox(height: 28),
 
-          Row(
-            children: [
-              Expanded(
-                child: _appointmentDetail(
-                  icon: Icons.calendar_month_rounded,
-                  label: 'Date',
-                  value: user.date.toString(),
+                const Text(
+                  'Appointment Details',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF292640),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _appointmentDetail(
+
+                const SizedBox(height: 7),
+
+                const Text(
+                  'Please provide the details for your session.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+
+                const SizedBox(height: 23),
+
+                // Client name
+                sectionTitle('Your Name'),
+
+                TextFormField(
+                  controller: clientNameController,
+                  readOnly: true,
+                  decoration: inputDecoration(
+                    isLoadingProfile ? 'Loading your profile...' : 'Your name',
+                    Icons.person_outline,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Unable to load your name';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 22),
+
+                // Counsellor selection
+                sectionTitle('Choose Counsellor'),
+
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('Users')
+                      .where('Role', isEqualTo: 'Counsellor')
+                      .where('ApprovalStatus', isEqualTo: 'Approved')
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return Center(
+                        child: CircularProgressIndicator(color: purple),
+                      );
+                    }
+
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'Unable to load counsellors. Please try again.',
+                        style: TextStyle(color: Colors.red),
+                      );
+                    }
+
+                    final counsellors = snapshot.data?.docs.toList() ?? [];
+
+                    counsellors.sort((a, b) {
+                      final nameA = a.data()['Name']?.toString() ?? '';
+                      final nameB = b.data()['Name']?.toString() ?? '';
+                      return nameA.toLowerCase().compareTo(nameB.toLowerCase());
+                    });
+
+                    if (counsellors.isEmpty) {
+                      return const Text(
+                        'No approved counsellors are currently available.',
+                        style: TextStyle(color: Colors.black54),
+                      );
+                    }
+
+                    final validSelection = counsellors.any(
+                      (doc) => doc.id == selectedCounsellorUid,
+                    );
+
+                    return DropdownButtonFormField<String>(
+                      initialValue: validSelection
+                          ? selectedCounsellorUid
+                          : null,
+                      isExpanded: true,
+                      decoration: inputDecoration(
+                        'Select a counsellor',
+                        Icons.person_outline,
+                      ),
+                      hint: const Text('Choose a counsellor'),
+                      items: counsellors.map((doc) {
+                        final name =
+                            doc.data()['Name']?.toString() ?? 'Counsellor';
+
+                        return DropdownMenuItem<String>(
+                          value: doc.id,
+                          child: Text(name),
+                        );
+                      }).toList(),
+                      validator: (value) {
+                        if (value == null) {
+                          return 'Please select a counsellor';
+                        }
+                        return null;
+                      },
+                      onChanged: (value) {
+                        if (value == null) return;
+
+                        final selectedDoc = counsellors.firstWhere(
+                          (doc) => doc.id == value,
+                        );
+
+                        setState(() {
+                          selectedCounsellorUid = selectedDoc.id;
+                          selectedCounsellorName =
+                              selectedDoc.data()['Name']?.toString() ??
+                              'Counsellor';
+                        });
+                      },
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 22),
+
+                // Appointment type
+                dropdownField(
+                  title: 'Appointment Type',
+                  hint: 'Select appointment type',
+                  icon: Icons.medical_services_outlined,
+                  value: selectedAppointmentType,
+                  items: appointmentTypes,
+                  onChanged: (value) {
+                    setState(() => selectedAppointmentType = value);
+                  },
+                ),
+
+                const SizedBox(height: 22),
+
+                // Consultation reason
+                dropdownField(
+                  title: 'Reason for Consultation',
+                  hint: 'Select a reason',
+                  icon: Icons.chat_bubble_outline,
+                  value: selectedReason,
+                  items: consultationReasons,
+                  onChanged: (value) {
+                    setState(() => selectedReason = value);
+                  },
+                ),
+
+                const SizedBox(height: 22),
+
+                // Session mode
+                dropdownField(
+                  title: 'Session Mode',
+                  hint: 'Choose online or in-person',
+                  icon: Icons.video_call_outlined,
+                  value: selectedSessionMode,
+                  items: sessionModes,
+                  onChanged: (value) {
+                    setState(() => selectedSessionMode = value);
+                  },
+                ),
+
+                const SizedBox(height: 22),
+
+                // Date
+                sectionTitle('Select Appointment Date'),
+
+                TextFormField(
+                  controller: dateController,
+                  readOnly: true,
+                  onTap: selectDate,
+                  validator: (value) {
+                    if (selectedDate == null) {
+                      return 'Please select an appointment date';
+                    }
+                    return null;
+                  },
+                  decoration:
+                      inputDecoration(
+                        'Choose a date',
+                        Icons.calendar_month_rounded,
+                      ).copyWith(
+                        suffixIcon: IconButton(
+                          onPressed: selectDate,
+                          icon: Icon(
+                            Icons.calendar_today_rounded,
+                            color: purple,
+                          ),
+                        ),
+                      ),
+                ),
+
+                const SizedBox(height: 22),
+
+                // Time
+                dropdownField(
+                  title: 'Choose Time Slot',
+                  hint: 'Select a time slot',
                   icon: Icons.access_time_rounded,
-                  label: 'Time',
-                  value: user.time.toString(),
+                  value: selectedTime,
+                  items: timeSlots,
+                  onChanged: (value) {
+                    setState(() => selectedTime = value);
+                  },
                 ),
-              ),
-            ],
-          ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 22),
 
-          // Appointment Status
-          Row(
-            children: [
-              Icon(
-                statusIcon,
-                color: statusColor,
-                size: 20,
-              ),
-              const SizedBox(width: 9),
-              const Text(
-                'Appointment Status',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
+                // Additional notes
+                sectionTitle('Additional Information (Optional)'),
+
+                TextFormField(
+                  controller: notesController,
+                  maxLines: 4,
+                  maxLength: 500,
+                  decoration: inputDecoration(
+                    'Share anything you would like the counsellor to know.',
+                    Icons.edit_note_rounded,
+                  ).copyWith(alignLabelWithHint: true),
                 ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      statusIcon,
-                      color: statusColor,
-                      size: 15,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      status,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+
+                const SizedBox(height: 28),
+
+                // Submit
+                SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: ElevatedButton(
+                    onPressed: isLoading || isLoadingProfile
+                        ? null
+                        : bookAppointment,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: purple,
+                      foregroundColor: Colors.white,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
                       ),
                     ),
-                  ],
+                    child: isLoading
+                        ? const SizedBox(
+                            height: 23,
+                            width: 23,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.check_circle_outline),
+                              SizedBox(width: 10),
+                              Text(
+                                'Confirm Appointment',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ),
-              ),
-            ],
+
+                const SizedBox(height: 20),
+
+                // Information
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECE9F7),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, color: Color(0xFF6558A5)),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Your appointment request will be saved with '
+                          'Pending status. Please wait for confirmation '
+                          'from the counsellor.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF514879),
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
-
-
-Widget _appointmentDetail({
-  required IconData icon,
-  required String label,
-  required String value,
-}) {
-  return Container(
-    padding: const EdgeInsets.all(11),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF7F6FC),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE9E5F6),
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Icon(
-            icon,
-            color: const Color(0xFF6558A5),
-            size: 17,
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                value,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF302B43),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-

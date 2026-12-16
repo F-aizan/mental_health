@@ -1,6 +1,6 @@
 
 import 'package:material_ui/material_ui.dart';
-import 'package:fproject/signup.dart';
+import 'package:mindcare_mentalwellness/signup.dart';
 import 'login.dart';
 
 class FirstScreen extends StatelessWidget {

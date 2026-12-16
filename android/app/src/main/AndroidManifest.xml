@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.fproject">
+    package="com.mindcare.mentalwellness">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
    <application
-        android:label="mental health"
+        android:label="MindCare – Mental Wellness"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

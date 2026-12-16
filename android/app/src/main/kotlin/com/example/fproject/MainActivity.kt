@@ -1,4 +1,4 @@
-package com.example.fproject
+package com.mindcare.mentalwellness
 
 import io.flutter.embedding.android.FlutterActivity
 

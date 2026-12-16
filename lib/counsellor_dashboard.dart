@@ -1,7 +1,9 @@
+import 'package:mindcare_mentalwellness/notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'first_screen.dart';
+
 
 const Color counsellorPurple = Color(0xFF6558A5);
 const Color counsellorLavender = Color(0xFF9285C9);
@@ -15,9 +17,7 @@ class CounsellorDashboard extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text('Please log in again.')),
-      );
+      return const Scaffold(body: Center(child: Text('Please log in again.')));
     }
 
     return Scaffold(
@@ -31,6 +31,8 @@ class CounsellorDashboard extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          NotificationBell(),
+          SizedBox(width: 8),
           IconButton(
             tooltip: 'Logout',
             icon: const Icon(Icons.logout_rounded),
@@ -41,9 +43,7 @@ class CounsellorDashboard extends StatelessWidget {
                 if (!context.mounted) return;
 
                 Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(
-                    builder: (context) => const FirstScreen(),
-                  ),
+                  MaterialPageRoute(builder: (context) => const FirstScreen()),
                   (route) => false,
                 );
               } catch (e) {
@@ -107,11 +107,7 @@ class CounsellorDashboard extends StatelessWidget {
     );
   }
 
-  Widget _pendingApproval(
-    BuildContext context,
-    String name,
-    String approval,
-  ) {
+  Widget _pendingApproval(BuildContext context, String name, String approval) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(25),
@@ -152,10 +148,7 @@ class CounsellorDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.orange.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(25),
@@ -180,11 +173,7 @@ class CounsellorDashboard extends StatelessWidget {
     );
   }
 
-  Widget _approvedDashboard(
-    BuildContext context,
-    String uid,
-    String name,
-  ) {
+  Widget _approvedDashboard(BuildContext context, String uid, String name) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('Appointments')
@@ -192,9 +181,7 @@ class CounsellorDashboard extends StatelessWidget {
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(
-            child: Text('Unable to load appointments.'),
-          );
+          return const Center(child: Text('Unable to load appointments.'));
         }
 
         final appointments = snapshot.data?.docs ?? [];
@@ -241,10 +228,7 @@ class CounsellorDashboard extends StatelessWidget {
                   const SizedBox(height: 7),
                   const Text(
                     'Make a difference in someone’s wellness journey.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ],
               ),
@@ -309,9 +293,7 @@ class CounsellorDashboard extends StatelessWidget {
 
             if (snapshot.connectionState == ConnectionState.waiting)
               const Center(
-                child: CircularProgressIndicator(
-                  color: counsellorPurple,
-                ),
+                child: CircularProgressIndicator(color: counsellorPurple),
               )
             else if (appointments.isEmpty)
               Container(
@@ -346,24 +328,15 @@ class CounsellorDashboard extends StatelessWidget {
               )
             else
               ...appointments.map((doc) {
-                return _appointmentCard(
-                  context,
-                  doc.id,
-                  doc.data(),
-                );
-              }).toList()
+                return _appointmentCard(context, doc.id, doc.data());
+              }),
           ],
         );
       },
     );
   }
 
-  Widget _statCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _statCard(String title, String value, IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
@@ -398,10 +371,7 @@ class CounsellorDashboard extends StatelessWidget {
                 ),
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: Colors.black54, fontSize: 11),
                 ),
               ],
             ),
@@ -421,7 +391,8 @@ class CounsellorDashboard extends StatelessWidget {
 
     if (rawDate is Timestamp) {
       final value = rawDate.toDate();
-      date = '${value.day.toString().padLeft(2, '0')}/'
+      date =
+          '${value.day.toString().padLeft(2, '0')}/'
           '${value.month.toString().padLeft(2, '0')}/'
           '${value.year}';
     } else if (rawDate != null) {
@@ -433,12 +404,7 @@ class CounsellorDashboard extends StatelessWidget {
     final clientName =
         data['clientName']?.toString() ?? 'Client information unavailable';
 
-    const statuses = <String>[
-      'Pending',
-      'Confirmed',
-      'Cancelled',
-      'Completed',
-    ];
+    const statuses = <String>['Pending', 'Confirmed', 'Cancelled', 'Completed'];
 
     final rawStatus = data['status']?.toString() ?? 'Pending';
 
@@ -490,10 +456,7 @@ class CounsellorDashboard extends StatelessWidget {
             children: [
               const CircleAvatar(
                 backgroundColor: Color(0xFFE9E5F6),
-                child: Icon(
-                  Icons.person_rounded,
-                  color: counsellorPurple,
-                ),
+                child: Icon(Icons.person_rounded, color: counsellorPurple),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -528,9 +491,7 @@ class CounsellorDashboard extends StatelessWidget {
                 color: counsellorLavender,
               ),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(time),
-              ),
+              Expanded(child: Text(time)),
             ],
           ),
 
@@ -552,10 +513,7 @@ class CounsellorDashboard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.only(
-                  left: 10,
-                  right: 4,
-                ),
+                padding: const EdgeInsets.only(left: 10, right: 4),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(20),
@@ -566,11 +524,7 @@ class CounsellorDashboard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      statusIcon,
-                      color: statusColor,
-                      size: 16,
-                    ),
+                    Icon(statusIcon, color: statusColor, size: 16),
                     const SizedBox(width: 5),
                     PopupMenuButton<String>(
                       tooltip: 'Change appointment status',
@@ -582,11 +536,11 @@ class CounsellorDashboard extends StatelessWidget {
                               .collection('Appointments')
                               .doc(appointmentId)
                               .update({
-                            'status': newStatus,
-                            'statusUpdatedAt': FieldValue.serverTimestamp(),
-                            'statusUpdatedBy':
-                                FirebaseAuth.instance.currentUser?.uid,
-                          });
+                                'status': newStatus,
+                                'statusUpdatedAt': FieldValue.serverTimestamp(),
+                                'statusUpdatedBy':
+                                    FirebaseAuth.instance.currentUser?.uid,
+                              });
 
                           if (!context.mounted) return;
 
