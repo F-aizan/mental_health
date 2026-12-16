@@ -17,7 +17,7 @@ def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '
 def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0'
 
 android {
-    namespace "com.example.fproject"
+    namespace "com.mindcare.mentalwellness"
     compileSdkVersion flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
