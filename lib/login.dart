@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'role_navigation.dart';
+import 'services/google_auth_service.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -27,7 +28,40 @@ class _LoginState extends State<Login> {
     super.dispose();
   }
 
-// Firebase Login
+  //Google Login
+  Future<void> googleLogin() async {
+    setState(() => isLoggingIn = true);
+
+    try {
+      await GoogleAuthService.signInWithGoogleForLogin();
+
+      if (!mounted) return;
+
+      await navigateByRole(context);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Google login failed. Please try again.'),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Google login error: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google login failed. Please try again.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLoggingIn = false);
+      }
+    }
+  }
+
+  // Firebase Login
   Future<void> userLogin() async {
     if (!logkey.currentState!.validate()) return;
 
@@ -117,20 +151,13 @@ class _LoginState extends State<Login> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF17152D),
-              Color(0xFF30245B),
-              Color(0xFF6245A8),
-            ],
+            colors: [Color(0xFF17152D), Color(0xFF30245B), Color(0xFF6245A8)],
           ),
         ),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 28,
-                vertical: 30,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
               child: Form(
                 key: logkey,
                 child: Column(
@@ -155,9 +182,7 @@ class _LoginState extends State<Login> {
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(25),
-                          border: Border.all(
-                            color: Colors.white24,
-                          ),
+                          border: Border.all(color: Colors.white24),
                         ),
                         child: const Icon(
                           Icons.lock_open_rounded,
@@ -214,9 +239,7 @@ class _LoginState extends State<Login> {
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: "Enter your email",
-                        hintStyle: const TextStyle(
-                          color: Colors.white54,
-                        ),
+                        hintStyle: const TextStyle(color: Colors.white54),
                         prefixIcon: const Icon(
                           Icons.email_outlined,
                           color: lavender,
@@ -229,9 +252,7 @@ class _LoginState extends State<Login> {
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: Colors.white24,
-                          ),
+                          borderSide: const BorderSide(color: Colors.white24),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -277,9 +298,7 @@ class _LoginState extends State<Login> {
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: "Enter your password",
-                        hintStyle: const TextStyle(
-                          color: Colors.white54,
-                        ),
+                        hintStyle: const TextStyle(color: Colors.white54),
                         prefixIcon: const Icon(
                           Icons.lock_outline,
                           color: lavender,
@@ -305,9 +324,7 @@ class _LoginState extends State<Login> {
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: Colors.white24,
-                          ),
+                          borderSide: const BorderSide(color: Colors.white24),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -335,29 +352,27 @@ class _LoginState extends State<Login> {
                           final email = myEmail.text.trim();
 
                           if (email.isEmpty ||
-                              !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                  .hasMatch(email)) {
+                              !RegExp(
+                                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                              ).hasMatch(email)) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text(
-                                  "Enter a valid email first",
-                                ),
+                                content: Text("Enter a valid email first"),
                               ),
                             );
                             return;
                           }
 
                           try {
-                            await FirebaseAuth.instance
-                                .sendPasswordResetEmail(email: email);
+                            await FirebaseAuth.instance.sendPasswordResetEmail(
+                              email: email,
+                            );
 
                             if (!mounted) return;
 
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text(
-                                  "Password reset email sent!",
-                                ),
+                                content: Text("Password reset email sent!"),
                               ),
                             );
                           } on FirebaseAuthException catch (e) {
@@ -418,16 +433,50 @@ class _LoginState extends State<Login> {
                       ),
                     ),
 
+                    const SizedBox(height: 20),
+
+                    const Center(
+                      child: Text(
+                        'OR',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 55,
+                      child: OutlinedButton.icon(
+                        onPressed: isLoggingIn ? null : googleLogin,
+                        icon: const Icon(
+                          Icons.g_mobiledata,
+                          size: 32,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Continue with Google',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Colors.white54),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
+
                     const SizedBox(height: 30),
 
                     // Footer
                     const Center(
                       child: Text(
                         "Secure login powered by Firebase",
-                        style: TextStyle(
-                          color: Colors.white54,
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
                       ),
                     ),
                   ],

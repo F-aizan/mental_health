@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'role_navigation.dart';
+import 'services/google_auth_service.dart';
 
 const Color signupPurple = Color(0xFF6558A5);
 const Color signupLavender = Color(0xFF9285C9);
@@ -57,27 +58,65 @@ class _SignupState extends State<Signup> {
     if (picked != null) setState(() => _dob = picked);
   }
 
+  //Google Signup
+  Future<void> _googleSignup() async {
+    setState(() => _loading = true);
+
+    try {
+      await GoogleAuthService.signInWithGoogleForSignup(role: _role);
+
+      if (!mounted) return;
+
+      await navigateByRole(context);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Google registration failed.')),
+      );
+    } catch (e) {
+      debugPrint('Google signup error: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not register with Google. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
     if (_dob == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please select your date of birth.')));
+        const SnackBar(content: Text('Please select your date of birth.')),
+      );
       return;
     }
     final age = _ageAt(_dob!);
     if (age < 13) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
           content: Text(
-              'Registration is currently available for users aged 13 and above.')));
+            'Registration is currently available for users aged 13 and above.',
+          ),
+        ),
+      );
       return;
     }
     setState(() => _loading = true);
     try {
-      final credential =
-          await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: _email.text.trim(),
-        password: _password.text,
-      );
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(
+            email: _email.text.trim(),
+            password: _password.text,
+          );
       final user = credential.user;
       if (user == null) throw FirebaseAuthException(code: 'user-not-found');
       await user.updateDisplayName(_name.text.trim());
@@ -113,13 +152,16 @@ class _SignupState extends State<Signup> {
           message = e.message ?? 'Registration failed. Please try again.';
           break;
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content:
-                Text('Could not complete registration. Please try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not complete registration. Please try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -127,29 +169,33 @@ class _SignupState extends State<Signup> {
   }
 
   InputDecoration _decoration(String label, IconData icon) => InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: signupPurple),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.grey.shade200)),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: signupPurple, width: 1.5)),
-      );
+    labelText: label,
+    prefixIcon: Icon(icon, color: signupPurple),
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: Colors.grey.shade200),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: signupPurple, width: 1.5),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: signupBackground,
       appBar: AppBar(
-          title: const Text('Create account'),
-          backgroundColor: signupPurple,
-          foregroundColor: Colors.white),
+        title: const Text('Create account'),
+        backgroundColor: signupPurple,
+        foregroundColor: Colors.white,
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
@@ -162,83 +208,103 @@ class _SignupState extends State<Signup> {
                 children: [
                   const Icon(Icons.spa_rounded, color: signupPurple, size: 48),
                   const SizedBox(height: 10),
-                  const Text('Start your wellness journey',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: signupPurple)),
+                  const Text(
+                    'Start your wellness journey',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: signupPurple,
+                    ),
+                  ),
                   const SizedBox(height: 22),
                   TextFormField(
-                      controller: _name,
-                      decoration:
-                          _decoration('Full name', Icons.person_outline),
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? 'Enter your name'
-                          : null),
+                    controller: _name,
+                    decoration: _decoration('Full name', Icons.person_outline),
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Enter your name'
+                        : null,
+                  ),
                   const SizedBox(height: 13),
                   TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration:
-                          _decoration('Email address', Icons.email_outlined),
-                      validator: (v) => v == null || !v.contains('@')
-                          ? 'Enter a valid email'
-                          : null),
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: _decoration(
+                      'Email address',
+                      Icons.email_outlined,
+                    ),
+                    validator: (v) => v == null || !v.contains('@')
+                        ? 'Enter a valid email'
+                        : null,
+                  ),
                   const SizedBox(height: 13),
                   InkWell(
                     onTap: _chooseDob,
                     borderRadius: BorderRadius.circular(14),
                     child: InputDecorator(
-                      decoration:
-                          _decoration('Date of birth', Icons.cake_outlined),
+                      decoration: _decoration(
+                        'Date of birth',
+                        Icons.cake_outlined,
+                      ),
                       child: Text(
-                          _dob == null
-                              ? 'Choose date of birth'
-                              : '${_dob!.day.toString().padLeft(2, '0')}/${_dob!.month.toString().padLeft(2, '0')}/${_dob!.year}',
-                          style: TextStyle(
-                              color: _dob == null
-                                  ? Colors.black54
-                                  : Colors.black87)),
+                        _dob == null
+                            ? 'Choose date of birth'
+                            : '${_dob!.day.toString().padLeft(2, '0')}/${_dob!.month.toString().padLeft(2, '0')}/${_dob!.year}',
+                        style: TextStyle(
+                          color: _dob == null ? Colors.black54 : Colors.black87,
+                        ),
+                      ),
                     ),
                   ),
                   const Padding(
                     padding: EdgeInsets.only(top: 7, left: 4),
                     child: Text(
-                        'You must be at least 13 years old to create an account.',
-                        style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      'You must be at least 13 years old to create an account.',
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
                   ),
                   const SizedBox(height: 13),
                   TextFormField(
-                      controller: _password,
-                      obscureText: _hidePassword,
-                      decoration: _decoration('Password', Icons.lock_outline)
-                          .copyWith(
-                              suffixIcon: IconButton(
-                                  icon: Icon(_hidePassword
-                                      ? Icons.visibility
-                                      : Icons.visibility_off),
-                                  onPressed: () => setState(
-                                      () => _hidePassword = !_hidePassword))),
-                      validator: (v) => v == null || v.length < 6
-                          ? 'Password must be at least 6 characters'
-                          : null),
+                    controller: _password,
+                    obscureText: _hidePassword,
+                    decoration: _decoration('Password', Icons.lock_outline)
+                        .copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _hidePassword
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
+                            onPressed: () =>
+                                setState(() => _hidePassword = !_hidePassword),
+                          ),
+                        ),
+                    validator: (v) => v == null || v.length < 6
+                        ? 'Password must be at least 6 characters'
+                        : null,
+                  ),
                   const SizedBox(height: 13),
                   TextFormField(
-                      controller: _confirmPassword,
-                      obscureText: _hideConfirm,
-                      decoration:
-                          _decoration('Confirm password', Icons.lock_reset)
-                              .copyWith(
-                                  suffixIcon: IconButton(
-                                      icon: Icon(_hideConfirm
-                                          ? Icons.visibility
-                                          : Icons.visibility_off),
-                                      onPressed: () => setState(
-                                          () => _hideConfirm = !_hideConfirm))),
-                      validator: (v) => v != _password.text
-                          ? 'Passwords do not match'
-                          : null),
+                    controller: _confirmPassword,
+                    obscureText: _hideConfirm,
+                    decoration:
+                        _decoration(
+                          'Confirm password',
+                          Icons.lock_reset,
+                        ).copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _hideConfirm
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
+                            onPressed: () =>
+                                setState(() => _hideConfirm = !_hideConfirm),
+                          ),
+                        ),
+                    validator: (v) =>
+                        v != _password.text ? 'Passwords do not match' : null,
+                  ),
                   const SizedBox(height: 13),
                   DropdownButtonFormField<String>(
                     initialValue: _role,
@@ -294,19 +360,56 @@ class _SignupState extends State<Signup> {
                   ElevatedButton(
                     onPressed: _loading ? null : _register,
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: signupPurple,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14))),
+                      backgroundColor: signupPurple,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     child: _loading
                         ? const SizedBox(
                             height: 22,
                             width: 22,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : const Text('Create account',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Create account',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  const Center(
+                    child: Text('OR', style: TextStyle(color: Colors.black54)),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  OutlinedButton.icon(
+                    onPressed: _loading ? null : _googleSignup,
+                    icon: const Icon(
+                      Icons.g_mobiledata,
+                      size: 32,
+                      color: signupPurple,
+                    ),
+                    label: const Text(
+                      'Sign up with Google',
+                      style: TextStyle(
+                        color: signupPurple,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: const BorderSide(color: signupPurple),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                   ),
                 ],
               ),

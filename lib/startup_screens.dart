@@ -214,46 +214,76 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 itemBuilder: (context, index) {
                   final page = pages[index];
 
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 30),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          height: 230,
-                          width: 230,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE9E3F7),
-                            borderRadius: BorderRadius.circular(115),
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final illustrationSize = constraints.maxHeight < 400
+                          ? 140.0
+                          : 210.0;
+
+                      final verticalSpacing = constraints.maxHeight < 400
+                          ? 18.0
+                          : 30.0;
+
+                      return SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          child: Icon(
-                            page['icon'] as IconData,
-                            size: 115,
-                            color: appPurple,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 30,
+                              vertical: 15,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  height: illustrationSize,
+                                  width: illustrationSize,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE9E3F7),
+                                    borderRadius: BorderRadius.circular(
+                                      illustrationSize / 2,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    page['icon'] as IconData,
+                                    size: illustrationSize * 0.5,
+                                    color: appPurple,
+                                  ),
+                                ),
+
+                                SizedBox(height: verticalSpacing),
+
+                                Text(
+                                  page['title'] as String,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.bold,
+                                    color: appPurple,
+                                  ),
+                                ),
+
+                                const SizedBox(height: 15),
+
+                                Text(
+                                  page['description'] as String,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    height: 1.6,
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 45),
-                        Text(
-                          page['title'] as String,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.bold,
-                            color: appPurple,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          page['description'] as String,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            height: 1.7,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
               ),
@@ -279,7 +309,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
 
-            const SizedBox(height: 30),
+            const SizedBox(height: 15),
 
             // Next / Get Started button
             Padding(
