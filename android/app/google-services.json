@@ -2,7 +2,7 @@
   "project_info": {
     "project_number": "232979486767",
     "project_id": "backendproject-d0ed8",
-    "storage_bucket": "backendproject-d0ed8.appspot.com"
+    "storage_bucket": "backendproject-d0ed8.firebasestorage.app"
   },
   "client": [
     {
@@ -14,7 +14,7 @@
       },
       "oauth_client": [
         {
-          "client_id": "232979486767-s8oieav2fip4g4fea751lj1cmae4o95j.apps.googleusercontent.com",
+          "client_id": "232979486767-p52f0u08goa17lesascjc999g4q0fkds.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
@@ -27,7 +27,36 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "232979486767-s8oieav2fip4g4fea751lj1cmae4o95j.apps.googleusercontent.com",
+              "client_id": "232979486767-p52f0u08goa17lesascjc999g4q0fkds.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:232979486767:android:6441e6ae6dce016adcceda",
+        "android_client_info": {
+          "package_name": "com.mindcare.mentalwellness"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "232979486767-p52f0u08goa17lesascjc999g4q0fkds.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdk1abmtaLm5XvyVBINzNajD06BNQOJxc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "232979486767-p52f0u08goa17lesascjc999g4q0fkds.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

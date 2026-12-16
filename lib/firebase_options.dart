@@ -27,10 +27,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.macOS:
         return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -49,35 +46,41 @@ class DefaultFirebaseOptions {
     messagingSenderId: '232979486767',
     projectId: 'backendproject-d0ed8',
     authDomain: 'backendproject-d0ed8.firebaseapp.com',
-    storageBucket: 'backendproject-d0ed8.appspot.com',
+    storageBucket: 'backendproject-d0ed8.firebasestorage.app',
     measurementId: 'G-YNLZ6CHQ1T',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBdk1abmtaLm5XvyVBINzNajD06BNQOJxc',
-    appId: '1:232979486767:android:669f4eeb91d4d00ddcceda',
+    appId: '1:232979486767:android:6441e6ae6dce016adcceda',
     messagingSenderId: '232979486767',
     projectId: 'backendproject-d0ed8',
-    storageBucket: 'backendproject-d0ed8.appspot.com',
+    storageBucket: 'backendproject-d0ed8.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAlx0TMy2l3rbeXRhoCS7mJOdfg2Op1vNw',
     appId: '1:232979486767:ios:4ce3c30c501f77badcceda',
     messagingSenderId: '232979486767',
     projectId: 'backendproject-d0ed8',
-    storageBucket: 'backendproject-d0ed8.appspot.com',
-    iosClientId: '232979486767-8hdpiaakg16c9dfjjg1evfodr57vu5vl.apps.googleusercontent.com',
+    storageBucket: 'backendproject-d0ed8.firebasestorage.app',
     iosBundleId: 'com.example.fproject',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyAlx0TMy2l3rbeXRhoCS7mJOdfg2Op1vNw',
     appId: '1:232979486767:ios:4ce3c30c501f77badcceda',
     messagingSenderId: '232979486767',
     projectId: 'backendproject-d0ed8',
-    storageBucket: 'backendproject-d0ed8.appspot.com',
-    iosClientId: '232979486767-8hdpiaakg16c9dfjjg1evfodr57vu5vl.apps.googleusercontent.com',
+    storageBucket: 'backendproject-d0ed8.firebasestorage.app',
     iosBundleId: 'com.example.fproject',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyDKMfa5YuRndJ2SI1FGTUr77PN6E7tvlSY',
+    appId: '1:232979486767:web:895aceb61b215ec4dcceda',
+    messagingSenderId: '232979486767',
+    projectId: 'backendproject-d0ed8',
+    authDomain: 'backendproject-d0ed8.firebaseapp.com',
+    storageBucket: 'backendproject-d0ed8.firebasestorage.app',
+    measurementId: 'G-VML0J51WCY',
   );
 }
