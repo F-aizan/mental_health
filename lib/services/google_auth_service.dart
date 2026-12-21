@@ -1,15 +1,12 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class GoogleAuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final FirebaseFirestore _firestore =
-      FirebaseFirestore.instance;
+  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  static final GoogleSignIn _googleSignIn =
-      GoogleSignIn.instance;
+  static final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
   static Future<void>? _initialization;
 
@@ -21,11 +18,9 @@ class GoogleAuthService {
   static Future<UserCredential> _authenticate() async {
     await _initializeGoogle();
 
-    final GoogleSignInAccount googleUser =
-        await _googleSignIn.authenticate();
+    final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
 
-    final GoogleSignInAuthentication googleAuth =
-        googleUser.authentication;
+    final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
     final String? idToken = googleAuth.idToken;
 
@@ -36,8 +31,7 @@ class GoogleAuthService {
       );
     }
 
-    final OAuthCredential credential =
-        GoogleAuthProvider.credential(
+    final OAuthCredential credential = GoogleAuthProvider.credential(
       idToken: idToken,
     );
 
@@ -51,8 +45,10 @@ class GoogleAuthService {
   }
 
   // Google signup: create a Firestore profile for a new user.
+
   static Future<UserCredential> signInWithGoogleForSignup({
     required String role,
+    required DateTime dob,
   }) async {
     if (role != 'Client' && role != 'Counsellor') {
       throw FirebaseAuthException(
@@ -74,18 +70,28 @@ class GoogleAuthService {
     final userRef = _firestore.collection('Users').doc(user.uid);
     final userDoc = await userRef.get();
 
-    // Never overwrite an existing user's role or profile.
+    final selectedDob = Timestamp.fromDate(
+      DateTime(dob.year, dob.month, dob.day),
+    );
+
     if (!userDoc.exists) {
       await userRef.set({
         'uid': user.uid,
         'Name': user.displayName ?? 'Google User',
         'Email': user.email ?? '',
         'Role': role,
-        'DOB': null,
+        'DOB': selectedDob,
         'CreatedAt': FieldValue.serverTimestamp(),
-        'ApprovalStatus':
-            role == 'Counsellor' ? 'Pending' : 'Approved',
+        'ApprovalStatus': role == 'Counsellor' ? 'Pending' : 'Approved',
       });
+    } else {
+      // Only fill DOB if it is missing.
+      // Preserve the existing role and account information.
+      final existingData = userDoc.data();
+
+      if (existingData == null || existingData['DOB'] == null) {
+        await userRef.update({'DOB': selectedDob});
+      }
     }
 
     return credential;

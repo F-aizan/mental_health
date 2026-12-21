@@ -60,10 +60,33 @@ class _SignupState extends State<Signup> {
 
   //Google Signup
   Future<void> _googleSignup() async {
+    //check for dob
+    if (_dob == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select your date of birth.')),
+      );
+      return;
+    }
+
+    final age = _ageAt(_dob!);
+    if (age < 13) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Registration is currently available for users aged 13 and above.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _loading = true);
 
     try {
-      await GoogleAuthService.signInWithGoogleForSignup(role: _role);
+      await GoogleAuthService.signInWithGoogleForSignup(
+        role: _role,
+        dob: _dob!
+      );
 
       if (!mounted) return;
 
@@ -240,6 +263,7 @@ class _SignupState extends State<Signup> {
                   const SizedBox(height: 13),
                   InkWell(
                     onTap: _chooseDob,
+
                     borderRadius: BorderRadius.circular(14),
                     child: InputDecorator(
                       decoration: _decoration(
@@ -409,6 +433,15 @@ class _SignupState extends State<Signup> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  const Center(
+                    child: Text(
+                      'Please Select DOB and confirm Account Type for Google Signup',
+                      style: TextStyle(color: Colors.black54),
                     ),
                   ),
                 ],
