@@ -2,8 +2,10 @@ import 'package:mindcare_mentalwellness/notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mindcare_mentalwellness/screens/chat_screen.dart';
+import 'package:mindcare_mentalwellness/screens/counsellor_availability.dart';
+import 'package:mindcare_mentalwellness/utils/check_chat.dart';
 import 'first_screen.dart';
-
 
 const Color counsellorPurple = Color(0xFF6558A5);
 const Color counsellorLavender = Color(0xFF9285C9);
@@ -247,6 +249,20 @@ class CounsellorDashboard extends StatelessWidget {
 
             const SizedBox(height: 15),
 
+            _cardAction(
+              context,
+              'My Availability',
+              Icons.calendar_month_rounded,
+              () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CounsellorAvailabilityScreen(),
+                  ),
+                );
+              },
+            ),
+
             Row(
               children: [
                 Expanded(
@@ -407,7 +423,6 @@ class CounsellorDashboard extends StatelessWidget {
     const statuses = <String>['Pending', 'Confirmed', 'Cancelled', 'Completed'];
 
     final rawStatus = data['status']?.toString() ?? 'Pending';
-
     final status = statuses.contains(rawStatus) ? rawStatus : 'Pending';
 
     Color statusColor;
@@ -418,17 +433,14 @@ class CounsellorDashboard extends StatelessWidget {
         statusColor = Colors.green;
         statusIcon = Icons.check_circle_rounded;
         break;
-
       case 'Cancelled':
         statusColor = Colors.redAccent;
         statusIcon = Icons.cancel_rounded;
         break;
-
       case 'Completed':
         statusColor = Colors.blue;
         statusIcon = Icons.task_alt_rounded;
         break;
-
       default:
         statusColor = Colors.deepOrange;
         statusIcon = Icons.hourglass_top_rounded;
@@ -436,7 +448,7 @@ class CounsellorDashboard extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 13),
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
@@ -455,20 +467,47 @@ class CounsellorDashboard extends StatelessWidget {
           Row(
             children: [
               const CircleAvatar(
+                radius: 21,
                 backgroundColor: Color(0xFFE9E5F6),
                 child: Icon(Icons.person_rounded, color: counsellorPurple),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
+
               Expanded(
                 child: Text(
                   clientName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+
+              if (canShowChat(data))
+                IconButton(
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 40,
+                  ),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Open appointment chat',
+                  icon: const Icon(
+                    Icons.chat,
+                    color: Color(0xFF6558A5),
+                    size: 21,
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ChatScreen(appointmentId: appointmentId),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
 
@@ -476,22 +515,41 @@ class CounsellorDashboard extends StatelessWidget {
 
           // Appointment date and time
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
                 Icons.calendar_today_rounded,
                 size: 17,
                 color: counsellorLavender,
               ),
+              const SizedBox(width: 6),
+
+              Expanded(
+                child: Text(
+                  date,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+
               const SizedBox(width: 8),
-              Text(date),
-              const SizedBox(width: 20),
+
               const Icon(
                 Icons.access_time_rounded,
                 size: 17,
                 color: counsellorLavender,
               ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(time)),
+              const SizedBox(width: 6),
+
+              Expanded(
+                child: Text(
+                  time,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
             ],
           ),
 
@@ -500,18 +558,21 @@ class CounsellorDashboard extends StatelessWidget {
           const SizedBox(height: 12),
 
           // Appointment status
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              const Expanded(
-                child: Text(
-                  'Appointment Status',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey,
-                    fontWeight: FontWeight.w500,
-                  ),
+              const Text(
+                'Appointment Status',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
+
               Container(
                 padding: const EdgeInsets.only(left: 10, right: 4),
                 decoration: BoxDecoration(
@@ -526,6 +587,7 @@ class CounsellorDashboard extends StatelessWidget {
                   children: [
                     Icon(statusIcon, color: statusColor, size: 16),
                     const SizedBox(width: 5),
+
                     PopupMenuButton<String>(
                       tooltip: 'Change appointment status',
                       onSelected: (newStatus) async {
@@ -629,4 +691,54 @@ class CounsellorDashboard extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _cardAction(
+  BuildContext context,
+  String title,
+  IconData icon,
+  VoidCallback onTap,
+) {
+  return InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8E4F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDE9F8),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, size: 27, color: const Color(0xFF6558A5)),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF302B43),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

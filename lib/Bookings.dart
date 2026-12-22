@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mindcare_mentalwellness/services/availability_service.dart';
 
 class Bookings extends StatefulWidget {
   const Bookings({super.key});
@@ -29,13 +30,6 @@ class BookingState extends State<Bookings> {
 
   final Color purple = const Color(0xFF6558A5);
 
-  final List<String> timeSlots = [
-    '10:00 AM - 11:00 AM',
-    '11:00 AM - 12:00 PM',
-    '02:00 PM - 03:00 PM',
-    '03:00 PM - 04:00 PM',
-  ];
-
   final List<String> appointmentTypes = [
     'Initial Consultation',
     'Follow-up Session',
@@ -56,6 +50,10 @@ class BookingState extends State<Bookings> {
   ];
 
   final List<String> sessionModes = ['Online', 'In-person'];
+
+  final AvailabilityService availabilityService = AvailabilityService();
+
+  Future<List<String>>? availableSlotsFuture;
 
   @override
   void initState() {
@@ -109,6 +107,23 @@ class BookingState extends State<Bookings> {
         ),
       );
     }
+  }
+
+  //Fetch available time slots for counsellor
+  void loadAvailableSlots() {
+    setState(() {
+      selectedTime = null;
+
+      if (selectedCounsellorUid == null || selectedDate == null) {
+        availableSlotsFuture = null;
+        return;
+      }
+
+      availableSlotsFuture = availabilityService.getAvailableSlots(
+        counsellorUid: selectedCounsellorUid!,
+        selectedDate: selectedDate!,
+      );
+    });
   }
 
   Future<void> selectDate() async {
@@ -250,29 +265,11 @@ class BookingState extends State<Bookings> {
 
       final dateOnly = DateUtils.dateOnly(selectedDate!);
 
-      await FirebaseFirestore.instance.collection('Appointments').add({
-        'uid': user.uid,
-        'clientName': clientNameController.text.trim(),
+      final schedule = parseAppointmentTime(selectedDate!, selectedTime!);
 
-        'counsellorUid': selectedCounsellorUid,
-        'Counsellor Name': selectedCounsellorName,
-
-        'appointmentType': selectedAppointmentType,
-        'consultationReason': selectedReason,
-        'sessionMode': selectedSessionMode,
-
-        'Date': Timestamp.fromDate(dateOnly),
-        'Time': selectedTime,
-
-        'additionalNotes': notesController.text.trim(),
-
-        'status': 'Pending',
-        'bookedAt': FieldValue.serverTimestamp(),
-      });
-
-      if (!mounted) return;
-
-      showMessage('Appointment request submitted successfully!');
+      if (schedule == null) {
+        throw Exception('Invalid appointment time format.');
+      }
 
       // Prepare Firestore references.
       final firestore = FirebaseFirestore.instance;
@@ -309,7 +306,12 @@ class BookingState extends State<Bookings> {
 
         'status': 'Pending',
         'bookedAt': FieldValue.serverTimestamp(),
+        'startAt': Timestamp.fromDate(schedule.start),
+        'endAt': Timestamp.fromDate(schedule.end),
       });
+
+      if (!mounted) return;
+      showMessage('Appointment request submitted successfully!');
 
       // 2. Notify the client.
       batch.set(clientNotificationRef, {
@@ -613,6 +615,8 @@ class BookingState extends State<Bookings> {
                               selectedDoc.data()['Name']?.toString() ??
                               'Counsellor';
                         });
+
+                        loadAvailableSlots();
                       },
                     );
                   },
@@ -675,6 +679,13 @@ class BookingState extends State<Bookings> {
                     }
                     return null;
                   },
+                  onChanged: (value) {
+                    setState(() {
+                      selectedDate = value as DateTime;
+                    });
+
+                    loadAvailableSlots();
+                  },
                   decoration:
                       inputDecoration(
                         'Choose a date',
@@ -693,14 +704,80 @@ class BookingState extends State<Bookings> {
                 const SizedBox(height: 22),
 
                 // Time
-                dropdownField(
-                  title: 'Choose Time Slot',
-                  hint: 'Select a time slot',
-                  icon: Icons.access_time_rounded,
-                  value: selectedTime,
-                  items: timeSlots,
-                  onChanged: (value) {
-                    setState(() => selectedTime = value);
+                FutureBuilder<List<String>>(
+                  future: availableSlotsFuture,
+                  builder: (context, snapshot) {
+                    if (selectedCounsellorUid == null || selectedDate == null) {
+                      return const Text(
+                        'Select a counsellor and appointment date first.',
+                        style: TextStyle(color: Colors.grey),
+                      );
+                    }
+
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF6558A5),
+                        ),
+                      );
+                    }
+
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'Unable to load available time slots.',
+                        style: TextStyle(color: Colors.red),
+                      );
+                    }
+
+                    final slots = snapshot.data ?? [];
+
+                    if (slots.isEmpty) {
+                      return const Text(
+                        'No available slots for this date. '
+                        'Please select another date.',
+                        style: TextStyle(color: Colors.orange),
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Choose Appointment Time',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: slots.map((slot) {
+                            final isSelected = selectedTime == slot;
+
+                            return ChoiceChip(
+                              label: Text(slot),
+                              selected: isSelected,
+                              selectedColor: const Color(0xFF6558A5),
+                              backgroundColor: const Color(0xFFF7F6FC),
+                              labelStyle: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF302B43),
+                                fontWeight: FontWeight.w600,
+                              ),
+                              onSelected: (selected) {
+                                setState(() {
+                                  selectedTime = selected ? slot : null;
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    );
                   },
                 ),
 
@@ -798,5 +875,53 @@ class BookingState extends State<Bookings> {
         ),
       ),
     );
+  }
+}
+
+class AppointmentSchedule {
+  final DateTime start;
+  final DateTime end;
+
+  const AppointmentSchedule({required this.start, required this.end});
+}
+
+AppointmentSchedule? parseAppointmentTime(DateTime date, String timeRange) {
+  final pattern = RegExp(
+    r'(\d{1,2}):(\d{2})\s*(AM|PM)\s*-\s*'
+    r'(\d{1,2}):(\d{2})\s*(AM|PM)',
+    caseSensitive: false,
+  );
+
+  final match = pattern.firstMatch(timeRange.trim());
+
+  if (match == null) return null;
+
+  DateTime buildTime(String hourText, String minuteText, String period) {
+    int hour = int.parse(hourText);
+    final minute = int.parse(minuteText);
+
+    if (hour < 1 || hour > 12 || minute < 0 || minute > 59) {
+      throw FormatException('Invalid appointment time.');
+    }
+
+    if (period.toUpperCase() == 'PM' && hour != 12) {
+      hour += 12;
+    } else if (period.toUpperCase() == 'AM' && hour == 12) {
+      hour = 0;
+    }
+
+    return DateTime(date.year, date.month, date.day, hour, minute);
+  }
+
+  try {
+    final start = buildTime(match.group(1)!, match.group(2)!, match.group(3)!);
+
+    final end = buildTime(match.group(4)!, match.group(5)!, match.group(6)!);
+
+    if (!end.isAfter(start)) return null;
+
+    return AppointmentSchedule(start: start, end: end);
+  } catch (_) {
+    return null;
   }
 }

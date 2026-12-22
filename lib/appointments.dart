@@ -1,5 +1,5 @@
-
 import 'package:material_ui/material_ui.dart';
+import 'package:mindcare_mentalwellness/screens/chat_screen.dart';
 import 'json_parser/firebase_parse.dart';
 
 // Appointments Screen
@@ -20,10 +20,7 @@ class Appointments extends StatelessWidget {
         foregroundColor: Colors.white,
         title: const Text(
           'My Appointments',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         centerTitle: true,
       ),
@@ -33,9 +30,7 @@ class Appointments extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(
-                color: primary,
-              ),
+              child: CircularProgressIndicator(color: primary),
             );
           }
 
@@ -72,14 +67,11 @@ class Appointments extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 '${appointments.length} appointment${appointments.length == 1 ? '' : 's'} found',
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 13,
-                ),
+                style: const TextStyle(color: Colors.grey, fontSize: 13),
               ),
               const SizedBox(height: 20),
 
-              ...appointments.map(builddata),
+              ...appointments.map((user) => builddata(user, context)),
             ],
           );
         },
@@ -104,11 +96,7 @@ class Appointments extends StatelessWidget {
                 color: const Color(0xFFE9E5F6),
                 borderRadius: BorderRadius.circular(25),
               ),
-              child: Icon(
-                icon,
-                color: primary,
-                size: 45,
-              ),
+              child: Icon(icon, color: primary, size: 45),
             ),
             const SizedBox(height: 18),
             Text(
@@ -124,10 +112,7 @@ class Appointments extends StatelessWidget {
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 14,
-              ),
+              style: const TextStyle(color: Colors.grey, fontSize: 14),
             ),
           ],
         ),
@@ -136,11 +121,10 @@ class Appointments extends StatelessWidget {
   }
 }
 
-
 // Appointment Card
-Widget builddata(parse_json user) {
+Widget builddata(parse_json user, BuildContext context) {
   final status = user.status.toString();
-  
+
   Color statusColor;
   IconData statusIcon;
 
@@ -179,14 +163,15 @@ Widget builddata(parse_json user) {
       ],
     ),
     child: Padding(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Counsellor details and chat button
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE9E5F6),
                   borderRadius: BorderRadius.circular(13),
@@ -194,26 +179,27 @@ Widget builddata(parse_json user) {
                 child: const Icon(
                   Icons.person_rounded,
                   color: Color(0xFF6558A5),
-                  size: 25,
+                  size: 24,
                 ),
               ),
-              const SizedBox(width: 13),
+
+              const SizedBox(width: 10),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       'Counsellor',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       user.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF302B43),
                       ),
@@ -221,10 +207,38 @@ Widget builddata(parse_json user) {
                   ],
                 ),
               ),
+
+              const SizedBox(width: 5),
+
               const Icon(
                 Icons.verified_user_outlined,
                 color: Color(0xFF9285C9),
+                size: 21,
               ),
+
+              if (user.canChat)
+                IconButton(
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 40,
+                  ),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Open appointment chat',
+                  icon: const Icon(
+                    Icons.chat,
+                    color: Color(0xFF6558A5),
+                    size: 21,
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ChatScreen(appointmentId: user.appointmentId),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
 
@@ -233,7 +247,9 @@ Widget builddata(parse_json user) {
             child: Divider(color: Color(0xFFEDEAF4)),
           ),
 
+          // Date and time
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _appointmentDetail(
@@ -242,7 +258,7 @@ Widget builddata(parse_json user) {
                   value: user.date.toString(),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: _appointmentDetail(
                   icon: Icons.access_time_rounded,
@@ -255,50 +271,52 @@ Widget builddata(parse_json user) {
 
           const SizedBox(height: 16),
 
-          // Appointment Status
+          // Appointment status
           Row(
             children: [
-              Icon(
-                statusIcon,
-                color: statusColor,
-                size: 20,
-              ),
-              const SizedBox(width: 9),
-              const Text(
-                'Appointment Status',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
+              Icon(statusIcon, color: statusColor, size: 19),
+              const SizedBox(width: 7),
+
+              const Expanded(
+                child: Text(
+                  'Appointment Status',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      statusIcon,
-                      color: statusColor,
-                      size: 15,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      status,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+
+              const SizedBox(width: 6),
+
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(statusIcon, color: statusColor, size: 14),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -308,7 +326,6 @@ Widget builddata(parse_json user) {
     ),
   );
 }
-
 
 Widget _appointmentDetail({
   required IconData icon,
@@ -330,11 +347,7 @@ Widget _appointmentDetail({
             color: const Color(0xFFE9E5F6),
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Icon(
-            icon,
-            color: const Color(0xFF6558A5),
-            size: 17,
-          ),
+          child: Icon(icon, color: const Color(0xFF6558A5), size: 17),
         ),
         const SizedBox(width: 9),
         Expanded(
@@ -367,4 +380,3 @@ Widget _appointmentDetail({
     ),
   );
 }
-
