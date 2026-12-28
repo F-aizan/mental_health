@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mindcare_mentalwellness/screens/chat_screen.dart';
 import 'package:mindcare_mentalwellness/screens/counsellor_availability.dart';
 import 'package:mindcare_mentalwellness/utils/check_chat.dart';
-import 'first_screen.dart';
 
 const Color counsellorPurple = Color(0xFF6558A5);
 const Color counsellorLavender = Color(0xFF9285C9);
@@ -42,12 +41,8 @@ class CounsellorDashboard extends StatelessWidget {
               try {
                 await FirebaseAuth.instance.signOut();
 
-                if (!context.mounted) return;
-
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (context) => const FirstScreen()),
-                  (route) => false,
-                );
+                // StartupGate will automatically display FirstScreen.
+                // Do not manually navigate here.
               } catch (e) {
                 if (!context.mounted) return;
 

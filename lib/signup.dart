@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'role_navigation.dart';
+import 'package:mindcare_mentalwellness/services/encryption_service.dart';
 import 'services/google_auth_service.dart';
 
 const Color signupPurple = Color(0xFF6558A5);
@@ -58,6 +59,25 @@ class _SignupState extends State<Signup> {
     if (picked != null) setState(() => _dob = picked);
   }
 
+  Future<void> _initializeEncryptionSafely() async {
+    try {
+      await EncryptionService.initialize();
+
+      final encryptionService = EncryptionService();
+
+      await encryptionService.ensureIdentityRegistered();
+
+      await encryptionService.generateAndPublishPreKeys();
+
+      debugPrint('MindCare encryption initialized successfully.');
+    } catch (e, stackTrace) {
+      // Do not undo a successful Firebase login because
+      // encryption setup failed.
+      debugPrint('Encryption initialization failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   //Google Signup
   Future<void> _googleSignup() async {
     //check for dob
@@ -85,12 +105,12 @@ class _SignupState extends State<Signup> {
     try {
       await GoogleAuthService.signInWithGoogleForSignup(
         role: _role,
-        dob: _dob!
+        dob: _dob!,
       );
 
       if (!mounted) return;
-
-      await navigateByRole(context);
+      Navigator.of(context).pop();
+      unawaited(_initializeEncryptionSafely());
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -153,7 +173,8 @@ class _SignupState extends State<Signup> {
         'ApprovalStatus': _role == 'Counsellor' ? 'Pending' : 'Approved',
       });
       if (!mounted) return;
-      await navigateByRole(context);
+      Navigator.of(context).pop();
+      unawaited(_initializeEncryptionSafely());
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       String message;

@@ -3,7 +3,6 @@ import 'package:mindcare_mentalwellness/bookings.dart';
 import 'package:mindcare_mentalwellness/notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:mindcare_mentalwellness/first_screen.dart';
 import 'package:mindcare_mentalwellness/login.dart';
 import 'assessment_dashboard_section.dart';
 import 'problems.dart';
@@ -18,14 +17,6 @@ class Home extends StatelessWidget {
 
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Logged out successfully")));
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const FirstScreen()),
-        (route) => false,
-      );
     } catch (e) {
       if (!context.mounted) return;
 

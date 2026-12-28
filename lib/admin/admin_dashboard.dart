@@ -2,7 +2,6 @@ import 'package:mindcare_mentalwellness/notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:mindcare_mentalwellness/login.dart';
 
 const Color adminPurple = Color(0xFF6558A5);
 const Color adminLavender = Color(0xFF9285C9);
@@ -17,10 +16,6 @@ class AdminDashboard extends StatelessWidget {
 
       if (!context.mounted) return;
 
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const Login()),
-        (route) => false,
-      );
     } catch (e) {
       debugPrint('Logout error: $e');
 

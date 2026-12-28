@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'dart:async';
+
 import '../services/chat_service.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -16,6 +17,10 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final ChatService _chatService = ChatService();
   final TextEditingController _messageController = TextEditingController();
+
+  // Keep each decryption operation so rebuilds don't decrypt
+  // the same Signal message more than once.
+  final Map<String, Future<String>> _decryptionFutures = {};
 
   bool _sending = false;
   Timer? _accessTimer;
@@ -63,6 +68,69 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<String> _getDecryptionFuture(
+    String messageId,
+    Map<String, dynamic> data,
+  ) {
+    return _decryptionFutures.putIfAbsent(messageId, () async {
+      try {
+        return await _chatService.decryptMessageData(data);
+      } catch (e) {
+        // Remove failed Future so decryption can be retried.
+        _decryptionFutures.remove(messageId);
+        rethrow;
+      }
+    });
+  }
+
+  Widget _buildMessageContent({
+    required String messageId,
+    required Map<String, dynamic> data,
+    required bool isMine,
+  }) {
+    final textColor = isMine ? Colors.white : Colors.black87;
+
+    // Never display old plaintext Firestore messages as if
+    // they were end-to-end encrypted.
+    if (data['ciphertext'] == null) {
+      return Text(
+        'This is a legacy message and cannot be displayed securely.',
+        style: TextStyle(color: textColor),
+      );
+    }
+
+    // A sender cannot normally decrypt their own outgoing
+    // Signal ciphertext using the same sending session.
+    // We therefore show a delivery placeholder here.
+    if (isMine) {
+      return Text(
+        'Encrypted message sent',
+        style: TextStyle(color: textColor, fontStyle: FontStyle.italic),
+      );
+    }
+
+    return FutureBuilder<String>(
+      future: _getDecryptionFuture(messageId, data),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Text(
+            'Decrypting message...',
+            style: TextStyle(color: textColor, fontStyle: FontStyle.italic),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Text(
+            'Unable to decrypt this message.',
+            style: TextStyle(color: textColor),
+          );
+        }
+
+        return Text(snapshot.data ?? '', style: TextStyle(color: textColor));
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -101,7 +169,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'Chat is currently unavailable. '
-                  'It can only be used during a confirmed online appointment.',
+                  'It can only be used during a confirmed '
+                  'online appointment.',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -137,7 +206,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       padding: const EdgeInsets.all(12),
                       itemCount: messages.length,
                       itemBuilder: (context, index) {
-                        final data = messages[index].data();
+                        final messageDoc = messages[index];
+                        final data = messageDoc.data();
+
                         final isMine = data['senderId'] == uid;
 
                         return Align(
@@ -169,15 +240,13 @@ class _ChatScreenState extends State<ChatScreen> {
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
+                                      color: Colors.black87,
                                     ),
                                   ),
-                                Text(
-                                  data['message']?.toString() ?? '',
-                                  style: TextStyle(
-                                    color: isMine
-                                        ? Colors.white
-                                        : Colors.black87,
-                                  ),
+                                _buildMessageContent(
+                                  messageId: messageDoc.id,
+                                  data: data,
+                                  isMine: isMine,
                                 ),
                               ],
                             ),
@@ -188,6 +257,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   },
                 ),
               ),
+
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(10),

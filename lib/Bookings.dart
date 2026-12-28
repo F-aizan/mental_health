@@ -110,14 +110,18 @@ class BookingState extends State<Bookings> {
   }
 
   //Fetch available time slots for counsellor
+  // Fetch available time slots for counsellor
   void loadAvailableSlots() {
+    if (selectedCounsellorUid == null || selectedDate == null) {
+      setState(() {
+        selectedTime = null;
+        availableSlotsFuture = null;
+      });
+      return;
+    }
+
     setState(() {
       selectedTime = null;
-
-      if (selectedCounsellorUid == null || selectedDate == null) {
-        availableSlotsFuture = null;
-        return;
-      }
 
       availableSlotsFuture = availabilityService.getAvailableSlots(
         counsellorUid: selectedCounsellorUid!,
@@ -127,40 +131,27 @@ class BookingState extends State<Bookings> {
   }
 
   Future<void> selectDate() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-
-    final date = await showDatePicker(
+    final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: selectedDate ?? today,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: purple,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: const Color(0xFF292640),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialDate: selectedDate ?? DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
     );
 
-    if (date == null || !mounted) return;
+    if (picked == null) return;
 
     setState(() {
-      selectedDate = DateUtils.dateOnly(date);
-      dateController.text =
-          '${date.day.toString().padLeft(2, '0')}/'
-          '${date.month.toString().padLeft(2, '0')}/'
-          '${date.year}';
+      selectedDate = DateUtils.dateOnly(picked);
 
-      // Reset the time when the date changes.
-      selectedTime = null;
+      dateController.text =
+          '${picked.day.toString().padLeft(2, '0')}/'
+          '${picked.month.toString().padLeft(2, '0')}/'
+          '${picked.year}';
     });
+
+    print('Selected date: $selectedDate');
+
+    loadAvailableSlots();
   }
 
   void showMessage(String message, {bool error = false}) {
@@ -678,13 +669,6 @@ class BookingState extends State<Bookings> {
                       return 'Please select an appointment date';
                     }
                     return null;
-                  },
-                  onChanged: (value) {
-                    setState(() {
-                      selectedDate = value as DateTime;
-                    });
-
-                    loadAvailableSlots();
                   },
                   decoration:
                       inputDecoration(

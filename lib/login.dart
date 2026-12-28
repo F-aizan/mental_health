@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'role_navigation.dart';
+import 'package:mindcare_mentalwellness/services/encryption_service.dart';
 import 'services/google_auth_service.dart';
 
 class Login extends StatefulWidget {
@@ -28,118 +29,132 @@ class _LoginState extends State<Login> {
     super.dispose();
   }
 
-  //Google Login
-  Future<void> googleLogin() async {
-    setState(() => isLoggingIn = true);
-
+  Future<void> _initializeEncryptionSafely() async {
     try {
-      await GoogleAuthService.signInWithGoogleForLogin();
+      await EncryptionService.initialize();
 
-      if (!mounted) return;
+      final encryptionService = EncryptionService();
 
-      await navigateByRole(context);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
+      await encryptionService.ensureIdentityRegistered();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message ?? 'Google login failed. Please try again.'),
-        ),
-      );
-    } catch (e) {
-      debugPrint('Google login error: $e');
+      await encryptionService.generateAndPublishPreKeys();
 
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google login failed. Please try again.')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => isLoggingIn = false);
-      }
+      debugPrint('MindCare encryption initialized successfully.');
+    } catch (e, stackTrace) {
+      // Do not undo a successful Firebase login because
+      // encryption setup failed.
+      debugPrint('Encryption initialization failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
+
+  //Google Login
+  Future<void> googleLogin() async {
+  setState(() => isLoggingIn = true);
+
+  try {
+    await GoogleAuthService.signInWithGoogleForLogin();
+
+    if (!mounted) return;
+
+    Navigator.of(context).pop();
+
+    // AuthGate handles navigation.
+    unawaited(_initializeEncryptionSafely());
+
+  } on FirebaseAuthException catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(e.message ?? 'Google login failed.'),
+      ),
+    );
+  } catch (e, stackTrace) {
+    debugPrint('Google login error: $e');
+    debugPrintStack(stackTrace: stackTrace);
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Google login failed. Please try again.'),
+      ),
+    );
+  } finally {
+    if (mounted) {
+      setState(() => isLoggingIn = false);
+    }
+  }
+}
 
   // Firebase Login
   Future<void> userLogin() async {
-    if (!logkey.currentState!.validate()) return;
+  if (!logkey.currentState!.validate()) return;
 
-    setState(() {
-      isLoggingIn = true;
-    });
+  setState(() => isLoggingIn = true);
 
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: myEmail.text.trim(),
-        password: myPassword.text.trim(),
-      );
+  try {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: myEmail.text.trim(),
+      password: myPassword.text,
+    );
 
-      if (!mounted) return;
 
-      // Navigate according to the user's Firestore role.
-      await navigateByRole(context);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
+    // AuthGate automatically detects login and checks the Firestore role.
+    if (!mounted) return;  
+    Navigator.of(context).pop();
+    // Encryption initialization runs separately.
+    unawaited(_initializeEncryptionSafely());
 
-      String message;
+  } on FirebaseAuthException catch (e) {
+    if (!mounted) return;
 
-      switch (e.code) {
-        case 'user-not-found':
-          message = 'No account found with this email.';
-          break;
+    String message;
 
-        case 'wrong-password':
-          message = 'Incorrect password. Please try again.';
-          break;
+    switch (e.code) {
+      case 'user-not-found':
+        message = 'No account found with this email.';
+        break;
+      case 'wrong-password':
+        message = 'Incorrect password. Please try again.';
+        break;
+      case 'invalid-email':
+        message = 'Please enter a valid email address.';
+        break;
+      case 'invalid-credential':
+        message = 'Invalid email or password.';
+        break;
+      case 'too-many-requests':
+        message = 'Too many attempts. Please try again later.';
+        break;
+      case 'user-disabled':
+        message = 'This account has been disabled.';
+        break;
+      default:
+        message = e.message ?? 'Login failed. Please try again.';
+    }
 
-        case 'invalid-email':
-          message = 'Please enter a valid email address.';
-          break;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  } catch (e, stackTrace) {
+    debugPrint('Login error: $e');
+    debugPrintStack(stackTrace: stackTrace);
 
-        case 'invalid-credential':
-          message = 'Invalid email or password.';
-          break;
+    if (!mounted) return;
 
-        case 'too-many-requests':
-          message = 'Too many attempts. Please try again later.';
-          break;
-
-        case 'user-disabled':
-          message = 'This account has been disabled.';
-          break;
-
-        default:
-          message = e.message ?? 'Login failed. Please try again.';
-          break;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Something went wrong. Please try again.'),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoggingIn = false;
-        });
-      }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Unable to log in. Please try again.'),
+      ),
+    );
+  } finally {
+    if (mounted) {
+      setState(() => isLoggingIn = false);
     }
   }
+}
 
   @override
   Widget build(BuildContext context) {
