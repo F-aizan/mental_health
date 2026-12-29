@@ -302,7 +302,6 @@ class BookingState extends State<Bookings> {
       });
 
       if (!mounted) return;
-      showMessage('Appointment request submitted successfully!');
 
       // 2. Notify the client.
       batch.set(clientNotificationRef, {
@@ -331,6 +330,8 @@ class BookingState extends State<Bookings> {
       });
 
       await batch.commit();
+
+      showMessage('Appointment request submitted successfully!');
 
       setState(() {
         selectedDate = null;

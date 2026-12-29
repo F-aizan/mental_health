@@ -42,14 +42,14 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   color: "#F7F6FC"
-  image: "assets/images/new_splash_image.png"
+  image: "assets/images/mindcare_splash.png"
   android: true
   ios: true
   fullscreen: true
 
   android_12:
     color: "#F7F6FC"
-    image: "assets/images/icon.png"
+    image: "assets/images/mindcare_splash.png"
     icon_background_color: "#F7F6FC"
 
 flutter:
