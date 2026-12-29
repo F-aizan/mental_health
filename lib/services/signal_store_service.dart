@@ -18,14 +18,14 @@ class SignalStoreService
         PreKeyStore,
         SignedPreKeyStore,
         KyberPreKeyStore {
-SignalStoreService._({
-  required this.uid,
-  required this.database,
-  required this.identityKeyPair,
-  required this.registrationId,
-});
+  SignalStoreService._({
+    required this.uid,
+    required this.database,
+    required this.identityKeyPair,
+    required this.registrationId,
+  });
 
-final String uid;
+  final String uid;
 
   final Database database;
   final IdentityKeyPair identityKeyPair;
@@ -40,6 +40,45 @@ final String uid;
   static const String _recordsTable = 'signal_records';
   static const String _kyberKindTable = 'signal_kyber_kind';
   static const String _usedKyberTable = 'signal_used_kyber';
+
+  /// Retrieve an already decrypted incoming message.
+  Future<String?> getDecryptedMessage(String messageId) async {
+    final bytes = await _read('incoming_messages_v1', messageId);
+
+    if (bytes == null) return null;
+
+    return utf8.decode(bytes);
+  }
+
+  /// Save a successfully decrypted incoming message.
+  Future<void> saveDecryptedMessage({
+    required String messageId,
+    required String plaintext,
+  }) async {
+    await _write('incoming_messages_v1', messageId, utf8.encode(plaintext));
+  }
+
+  /// Save the sender's original message in the encrypted local database.
+  Future<void> saveOutgoingMessage({
+    required String messageId,
+    required String plaintext,
+  }) async {
+    await _write('outgoing_messages_v1', messageId, utf8.encode(plaintext));
+  }
+
+  /// Retrieve the sender's original message.
+  Future<String?> getOutgoingMessage(String messageId) async {
+    final bytes = await _read('outgoing_messages_v1', messageId);
+
+    if (bytes == null) return null;
+
+    return utf8.decode(bytes);
+  }
+
+  /// Remove a cached message if its Firestore upload fails.
+  Future<void> deleteOutgoingMessage(String messageId) async {
+    await _delete('outgoing_messages_v1', messageId);
+  }
 
   /// Open or create the encrypted database for the signed-in user.
   static Future<SignalStoreService> open({
@@ -117,12 +156,12 @@ final String uid;
       },
     );
 
-return SignalStoreService._(
-  uid: uid,
-  database: db,
-  identityKeyPair: identityKeyPair,
-  registrationId: registrationId,
-);
+    return SignalStoreService._(
+      uid: uid,
+      database: db,
+      identityKeyPair: identityKeyPair,
+      registrationId: registrationId,
+    );
   }
 
   // -------------------------------------------------------
@@ -562,8 +601,8 @@ return SignalStoreService._(
   // Close
   // -------------------------------------------------------
 
-Future<void> close() async {
-  await database.close();
-  identityKeyPair.dispose();
-}
+  Future<void> close() async {
+    await database.close();
+    identityKeyPair.dispose();
+  }
 }

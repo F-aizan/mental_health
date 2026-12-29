@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mindcare_mentalwellness/services/encryption_service.dart';
 
 import '../services/chat_service.dart';
 
@@ -21,6 +22,7 @@ class _ChatScreenState extends State<ChatScreen> {
   // Keep each decryption operation so rebuilds don't decrypt
   // the same Signal message more than once.
   final Map<String, Future<String>> _decryptionFutures = {};
+  final Map<String, Future<String?>> _outgoingMessageFutures = {};
 
   bool _sending = false;
   Timer? _accessTimer;
@@ -39,6 +41,13 @@ class _ChatScreenState extends State<ChatScreen> {
     _accessTimer?.cancel();
     _messageController.dispose();
     super.dispose();
+  }
+
+  Future<String?> _getOutgoingMessageFuture(String messageId) {
+    return _outgoingMessageFutures.putIfAbsent(
+      messageId,
+      () => _chatService.getCachedOutgoingMessage(messageId),
+    );
   }
 
   Future<void> _sendMessage() async {
@@ -72,15 +81,10 @@ class _ChatScreenState extends State<ChatScreen> {
     String messageId,
     Map<String, dynamic> data,
   ) {
-    return _decryptionFutures.putIfAbsent(messageId, () async {
-      try {
-        return await _chatService.decryptMessageData(data);
-      } catch (e) {
-        // Remove failed Future so decryption can be retried.
-        _decryptionFutures.remove(messageId);
-        rethrow;
-      }
-    });
+    return _decryptionFutures.putIfAbsent(
+      messageId,
+      () => _chatService.decryptMessageData(data, messageId),
+    );
   }
 
   Widget _buildMessageContent({
@@ -103,9 +107,25 @@ class _ChatScreenState extends State<ChatScreen> {
     // Signal ciphertext using the same sending session.
     // We therefore show a delivery placeholder here.
     if (isMine) {
-      return Text(
-        'Encrypted message sent',
-        style: TextStyle(color: textColor, fontStyle: FontStyle.italic),
+      return FutureBuilder<String?>(
+        future: _getOutgoingMessageFuture(messageId),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Text(
+              'Loading message...',
+              style: TextStyle(color: textColor),
+            );
+          }
+
+          if (snapshot.hasError || snapshot.data == null) {
+            return Text(
+              'Message unavailable on this device.',
+              style: TextStyle(color: textColor),
+            );
+          }
+
+          return Text(snapshot.data!, style: TextStyle(color: textColor));
+        },
       );
     }
 

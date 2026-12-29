@@ -137,34 +137,65 @@ class ChatService {
       'isRead': false,
     });
 
-    await batch.commit();
+    // Save original message locally before uploading ciphertext.
+    await _encryption.signalStores.saveOutgoingMessage(
+      messageId: messageRef.id,
+      plaintext: trimmedMessage,
+    );
+
+    try {
+      await batch.commit();
+    } catch (e) {
+      // Remove local copy if Firestore upload fails.
+      await _encryption.signalStores.deleteOutgoingMessage(messageRef.id);
+
+      rethrow;
+    }
+  }
+
+  Future<String?> getCachedOutgoingMessage(String messageId) async {
+    await _ensureEncryptionReady();
+
+    return _encryption.getCachedOutgoingMessage(messageId);
   }
 
   /// Decrypts an individual Firestore message for display.
-  Future<String> decryptMessageData(Map<String, dynamic> data) async {
-    final senderUid = data['senderId']?.toString();
-    final ciphertext = data['ciphertext']?.toString();
-    final messageType = data['messageType'];
-
-    if (senderUid == null || ciphertext == null || messageType is! int) {
-      throw FormatException('Encrypted message data is incomplete.');
-    }
-
-    if (data['encryptionVersion'] != 1) {
-      throw FormatException('Unsupported encryption version.');
-    }
-
+  Future<String> decryptMessageData(
+    Map<String, dynamic> data,
+    String messageId,
+  ) async {
     try {
+      final senderUid = data['senderId']?.toString();
+      final ciphertext = data['ciphertext']?.toString();
+      final messageType = data['messageType'];
+
+      if (senderUid == null || ciphertext == null || messageType is! int) {
+        throw FormatException('Incomplete encrypted message.');
+      }
+
+      if (data['encryptionVersion'] != 1) {
+        throw FormatException('Unsupported encryption version.');
+      }
+
       await _ensureEncryptionReady();
 
-      return await _encryption.decryptMessage(
+      debugPrint('SIGNAL: Ready to decrypt');
+      debugPrint('SIGNAL: Sender UID = $senderUid');
+      debugPrint('SIGNAL: Message type = $messageType');
+
+      final result = await _encryption.decryptMessage(
         senderUid: senderUid,
         ciphertext: ciphertext,
         messageType: messageType,
+        messageId: messageId,
       );
+
+      debugPrint('SIGNAL: Decryption successful');
+
+      return result;
     } catch (e, stackTrace) {
-      debugPrint('MESSAGE DECRYPTION ERROR: $e');
-      debugPrint('DECRYPTION STACK TRACE: $stackTrace');
+      debugPrint('SIGNAL DECRYPTION FAILED: $e');
+      debugPrint('$stackTrace');
       rethrow;
     }
   }

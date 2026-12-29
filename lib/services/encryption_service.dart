@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:libsignal/libsignal.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:synchronized/synchronized.dart';
 import 'signal_store_service.dart';
 import 'dart:typed_data';
@@ -198,41 +199,33 @@ class EncryptionService {
   }
 
   Future<void> ensureSessionWithRecipient({
-  required String recipientUid,
-}) async {
-  // Initialize Signal and open the local stores.
-  await initialize();
-  await ensureIdentityRegistered();
+    required String recipientUid,
+  }) async {
+    // Initialize Signal and open the local stores.
+    await initialize();
+    await ensureIdentityRegistered();
 
-  // Ensure this device has published its own public prekeys.
-  await generateAndPublishPreKeys();
+    // Ensure this device has published its own public prekeys.
+    await generateAndPublishPreKeys();
 
-  final stores = signalStores;
-  final remoteAddress = ProtocolAddress(
-    name: recipientUid,
-    deviceId: 1,
-  );
+    final stores = signalStores;
+    final remoteAddress = ProtocolAddress(name: recipientUid, deviceId: 1);
 
-  try {
-    // Reuse an existing session if available.
-    final sessionExists = await stores.containsSession(remoteAddress);
+    try {
+      // Reuse an existing session if available.
+      final sessionExists = await stores.containsSession(remoteAddress);
 
-    if (sessionExists) return;
-  } finally {
-    remoteAddress.dispose();
+      if (sessionExists) return;
+    } finally {
+      remoteAddress.dispose();
+    }
+
+    // Retrieve recipient's public prekey bundle.
+    final bundle = await fetchRecipientPreKeyBundle(recipientUid: recipientUid);
+
+    // Establish and persist the Signal session.
+    await establishSession(recipientUid: recipientUid, recipientBundle: bundle);
   }
-
-  // Retrieve recipient's public prekey bundle.
-  final bundle = await fetchRecipientPreKeyBundle(
-    recipientUid: recipientUid,
-  );
-
-  // Establish and persist the Signal session.
-  await establishSession(
-    recipientUid: recipientUid,
-    recipientBundle: bundle,
-  );
-}
 
   /// Generates and publishes the first set of public Signal prekeys.
   /// Private records are stored only in the encrypted local database.
@@ -461,13 +454,18 @@ class EncryptionService {
   }
 
   /// Decrypts a message received from another MindCare user.
+  /// Decrypts a message and caches its plaintext locally.
   Future<String> decryptMessage({
     required String senderUid,
     required String ciphertext,
     required int messageType,
+    required String messageId,
   }) async {
     final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('Please sign in first.');
+
+    if (uid == null) {
+      throw Exception('Please sign in first.');
+    }
 
     if (messageType != 1 && messageType != 3) {
       throw FormatException('Unsupported Signal message type.');
@@ -477,13 +475,19 @@ class EncryptionService {
 
     final localAddress = ProtocolAddress(name: uid, deviceId: 1);
 
-    final remoteAddress = ProtocolAddress(
-      name: senderUid, // senderUid in decryptMessage
-      deviceId: 1,
-    );
+    final remoteAddress = ProtocolAddress(name: senderUid, deviceId: 1);
 
     try {
       return await stores.runSerialized(remoteAddress, () async {
+        // First check the persistent local cache.
+        final cachedMessage = await stores.getDecryptedMessage(messageId);
+
+        if (cachedMessage != null) {
+          debugPrint('Using cached decrypted message: $messageId');
+          return cachedMessage;
+        }
+
+        // Decrypt only if the message is not cached.
         final cipher = SessionCipher(
           localAddress: localAddress,
           sessionStore: stores,
@@ -500,12 +504,24 @@ class EncryptionService {
 
         final decrypted = await cipher.decrypt(remoteAddress, encryptedMessage);
 
-        return utf8.decode(decrypted);
+        final plaintext = utf8.decode(decrypted);
+
+        // Persist plaintext only after successful decryption.
+        await stores.saveDecryptedMessage(
+          messageId: messageId,
+          plaintext: plaintext,
+        );
+
+        return plaintext;
       });
     } finally {
       localAddress.dispose();
       remoteAddress.dispose();
     }
+  }
+
+  Future<String?> getCachedOutgoingMessage(String messageId) async {
+    return signalStores.getOutgoingMessage(messageId);
   }
 
   /// Loads or creates the user's existing Signal identity.
