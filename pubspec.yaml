@@ -42,7 +42,7 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   color: "#F7F6FC"
-  image: "assets/images/splash_screen.png"
+  image: "assets/images/new_splash_image.png"
   android: true
   ios: true
   fullscreen: true
