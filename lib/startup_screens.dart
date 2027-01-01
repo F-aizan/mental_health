@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,22 +22,17 @@ class StartupGate extends StatelessWidget {
         if (authSnapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             backgroundColor: appBackground,
-            body: Center(
-              child: CircularProgressIndicator(color: appPurple),
-            ),
+            body: Center(child: CircularProgressIndicator(color: appPurple)),
           );
         }
 
         final user = authSnapshot.data;
 
         if (user == null) {
-          return FirstScreen();
+          return const FirstScreen();
         }
 
-        return RoleGate(
-          key: ValueKey(user.uid),
-          uid: user.uid,
-        );
+        return RoleGate(key: ValueKey(user.uid), uid: user.uid);
       },
     );
   }
@@ -47,17 +41,13 @@ class StartupGate extends StatelessWidget {
 class RoleGate extends StatefulWidget {
   final String uid;
 
-  const RoleGate({
-    super.key,
-    required this.uid,
-  });
+  const RoleGate({super.key, required this.uid});
 
   @override
   State<RoleGate> createState() => _RoleGateState();
 }
 
-class _RoleGateState extends State<RoleGate>
-    with WidgetsBindingObserver {
+class _RoleGateState extends State<RoleGate> with WidgetsBindingObserver {
   late Future<String?> _roleFuture;
 
   @override
@@ -74,28 +64,45 @@ class _RoleGateState extends State<RoleGate>
   }
 
   Future<String?> _fetchRole() async {
-    final doc = await FirebaseFirestore.instance
+    final userRef = FirebaseFirestore.instance
         .collection('Users')
-        .doc(widget.uid)
-        .get(const GetOptions(source: Source.server));
+        .doc(widget.uid);
 
-    if (!doc.exists || doc.data() == null) {
-      return null;
-    }
+    for (int attempt = 1; attempt <= 8; attempt++) {
+      try {
+        final doc = await userRef.get(const GetOptions(source: Source.server));
 
-    final data = doc.data()!;
-    final role = data['Role']?.toString().trim();
-    final approvalStatus =
-        data['ApprovalStatus']?.toString().trim();
+        if (doc.exists && doc.data() != null) {
+          final data = doc.data()!;
 
-    if (role == 'Counsellor') {
-      return approvalStatus == 'Approved'
-          ? 'Counsellor'
-          : 'CounsellorPending';
-    }
+          final role = data['Role']?.toString().trim();
+          final approvalStatus = data['ApprovalStatus']?.toString().trim();
 
-    if (role == 'Admin' || role == 'Client') {
-      return role;
+          debugPrint('Role fetch attempt $attempt: $role');
+
+          if (role == 'Client' || role == 'Admin') {
+            return role;
+          }
+
+          if (role == 'Counsellor') {
+            return approvalStatus == 'Approved'
+                ? 'Counsellor'
+                : 'CounsellorPending';
+          }
+        }
+
+        debugPrint('User profile or role not available yet.');
+      } catch (e) {
+        debugPrint('Role fetch error on attempt $attempt: $e');
+
+        if (attempt == 8) {
+          rethrow;
+        }
+      }
+
+      if (attempt < 8) {
+        await Future.delayed(const Duration(seconds: 1));
+      }
     }
 
     return null;
@@ -124,9 +131,7 @@ class _RoleGateState extends State<RoleGate>
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             backgroundColor: appBackground,
-            body: Center(
-              child: CircularProgressIndicator(color: appPurple),
-            ),
+            body: Center(child: CircularProgressIndicator(color: appPurple)),
           );
         }
 
@@ -167,9 +172,7 @@ class _RoleGateState extends State<RoleGate>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Your account role could not be verified.',
-                    ),
+                    const Text('Your account role could not be verified.'),
                     const SizedBox(height: 12),
                     ElevatedButton(
                       onPressed: () async {

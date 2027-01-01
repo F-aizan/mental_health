@@ -149,8 +149,6 @@ class BookingState extends State<Bookings> {
           '${picked.year}';
     });
 
-    print('Selected date: $selectedDate');
-
     loadAvailableSlots();
   }
 
